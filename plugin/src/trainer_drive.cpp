@@ -453,6 +453,64 @@ void HandOverObjects() {
 	}
 }
 
+// A driven robot is put where the run's robot was at every frame, whoever is there. A real partner can't walk
+// into you; this one was put into the person whenever their paths crossed (off the same fling, a little apart
+// from where the run's two players were), and the game, finding the person inside another player, held them
+// there with no speed left. So while a person and a driven robot are side by side and about to touch, or already
+// in each other, the robot is not something the person's movement runs into: they pass through each other. A
+// robot under the person's feet stays solid, as does one that comes down on their head: a partner can be stood
+// on, as ever.
+namespace {
+std::map<int, int> g_passableTicks;  // by the robot's entity index: for how many more ticks it is passed through
+
+// Whether the person is about to be side by side in the robot, now or over the next ticks at the speeds they have
+bool InTheWay(const engine::PlayerState &person, const engine::PlayerState &robot) {
+	constexpr float kHalfWidth = 16, kStanding = 72, kDucked = 36;
+	constexpr float kMargin = 6;      // closer than this counts as touching
+	constexpr float kOnTop = 8;       // feet within this of the other's head, or above it: standing on, not inside
+	constexpr int kTicksAhead = 3;
+	float personHeight = (person.flags & 2) ? kDucked : kStanding, robotHeight = (robot.flags & 2) ? kDucked : kStanding;
+	float dt = engine::TickInterval();
+	for (int ahead = 0; ahead <= kTicksAhead; ahead++) {
+		float t = ahead * dt;
+		float dx = (person.origin.x + person.velocity.x * t) - (robot.origin.x + robot.velocity.x * t);
+		float dy = (person.origin.y + person.velocity.y * t) - (robot.origin.y + robot.velocity.y * t);
+		float dz = (person.origin.z + person.velocity.z * t) - (robot.origin.z + robot.velocity.z * t);
+		if (std::fabs(dx) > 2 * kHalfWidth + kMargin || std::fabs(dy) > 2 * kHalfWidth + kMargin) continue;
+		// (dz: the person's feet above the robot's)
+		if (dz >= robotHeight - kOnTop || -dz >= personHeight - kOnTop) {
+			if (ahead == 0) return false;  // on top of one another now: that is standing, whatever comes next
+			continue;
+		}
+		return true;
+	}
+	return false;
+}
+}  // namespace
+
+void KeepBotsOutOfTheWay() {
+	constexpr int kHoldTicks = 6;  // passed through for this long after they are last in each other's way
+	for (const Slot &robot : g.slots) {
+		if (!robot.entIndex || !Driven(robot)) continue;
+		engine::PlayerState robotState;
+		if (!engine::GetPlayer(robot.entIndex, robotState)) continue;
+		bool inTheWay = false;
+		for (const Slot &person : g.slots) {
+			engine::PlayerState personState;
+			if (!person.entIndex || Driven(person) || !engine::GetPlayer(person.entIndex, personState)) continue;
+			inTheWay = inTheWay || InTheWay(personState, robotState);
+		}
+		int &ticks = g_passableTicks[robot.entIndex];
+		ticks = inTheWay ? kHoldTicks : std::max(0, ticks - 1);
+		engine::SetPlayerPassable(robot.entIndex, ticks > 0);
+	}
+}
+
+void ReleasePassableBots() {
+	for (const auto &entry : g_passableTicks) engine::SetPlayerPassable(entry.first, false);
+	g_passableTicks.clear();
+}
+
 // A player the trainer is moving can't be hurt: a turret, a laser, goo or a crusher on the way would kill them
 // and break the replay. Two guards, since the game has more than one way to hurt: a damage filter that lets
 // nothing through, and its own god mode. `onlyDriven`: the people are on their own again; bots stay protected.

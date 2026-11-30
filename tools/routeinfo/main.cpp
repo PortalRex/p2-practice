@@ -69,6 +69,23 @@ int Scan(const char *path) {
 	return 0;
 }
 
+// Development aid: what SAR recorded of the level's entity inputs in a demo, one line each, and the recording
+// player's commands (with how many came in each tick)
+int Inputs(const char *path, int from, int to) {
+	p2demo::Demo demo;
+	std::string error;
+	p2demo::ParseOptions options;
+	options.entities = false;
+	if (!p2demo::ParseFile(path, demo, error, options)) return fprintf(stderr, "%s\n", error.c_str()), 1;
+	for (const auto &input : demo.sarEntityInputs)
+		if (input.tick >= from && input.tick <= to)
+			printf("%5d input  slot %2d  %-28s %-26s %-16s %s\n", input.tick, input.slot, input.target.c_str(), input.className.c_str(), input.input.c_str(),
+			       input.param.c_str());
+	for (const auto &cmd : demo.userCmds)
+		if (cmd.tick >= from && cmd.tick <= to) printf("%5d cmd    slot %2d  number %d  buttons %d\n", cmd.tick, cmd.slot, cmd.commandNumber, cmd.buttons);
+	return 0;
+}
+
 // Development aid: the route's samples, one line per tick and player
 int Samples(const std::vector<std::string> &paths, int from, int to) {
 	route::Route route;
@@ -154,7 +171,9 @@ int main(int argc, char **argv) {
 	if ((args.size() == 2 || args.size() == 3) && args[0] == "info") return Info({args.begin() + 1, args.end()}, text);
 	if (args.size() >= 4 && args[0] == "samples")
 		return Samples({args.begin() + 1, args.end() - 2}, atoi(args[args.size() - 2].c_str()), atoi(args[args.size() - 1].c_str()));
+	if (args.size() == 4 && args[0] == "inputs") return Inputs(args[1].c_str(), atoi(args[2].c_str()), atoi(args[3].c_str()));
 	fprintf(stderr, "usage: p2route scan <demo> | p2route info [--text] <demo> [partner demo] |\n"
-	                "       p2route samples <demo> [partner demo] <first tick> <last tick>\n");
+	                "       p2route samples <demo> [partner demo] <first tick> <last tick> |\n"
+	                "       p2route inputs <demo> <first tick> <last tick>\n");
 	return 1;
 }

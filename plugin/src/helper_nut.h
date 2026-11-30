@@ -73,6 +73,16 @@ constexpr const char *kSource = R"nut(// P2 Practice helper. Written by the plug
 	EntFireByHandle(b, "PressOut", "", 0, null, null)
 }
 
+// The same for a person's own hop on a button (trainer_buttons.cpp): the button of that class at that place,
+// with the player as the one who pressed it
+::PP.PressAndReleaseAt <- function(classname, x, y, z, index) {
+	local b = Entities.FindByClassnameNearest(classname, Vector(x, y, z), 8)
+	if (b == null) return
+	local p = Player(index)
+	EntFireByHandle(b, "PressIn", "", 0, p, p)
+	EntFireByHandle(b, "PressOut", "", 0, p, p)
+}
+
 // The player picks up what the run's player picked up: the thing of that kind (and name) they look at within
 // reach, else the nearest of that name within reach
 ::PP.PickUp <- function(index, classname, name, dx, dy, dz) {

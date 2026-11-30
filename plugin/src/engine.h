@@ -163,6 +163,21 @@ struct EntityBox {
 	Vec3 mins, maxs;
 };
 bool GetEntityBox(int entIndex, EntityBox &out);
+
+// Whether other players' movement runs into this player: the collision group the game's movement goes by (debris,
+// which a moving player passes through, or the game's own for a player). For a robot the trainer drives: it is
+// put where the run's robot was whoever stands there. False when `entIndex` is no player, or is in a group that
+// is neither of the two (somebody else's doing, left alone).
+bool SetPlayerPassable(int entIndex, bool passable);
+
+// A floor button a player can press by standing on it (prop_floor_button, prop_under_floor_button): where it is
+// and whether it is down. False for anything else.
+struct FloorButton {
+	const char *className = "";
+	Vec3 origin;
+	bool down = false;
+};
+bool GetFloorButton(int entIndex, FloorButton &out);
 int EntityLimit();  // entity indices are below this
 
 // ---- the trainer's own props ----

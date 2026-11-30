@@ -21,6 +21,7 @@ add_library(p2practice SHARED
 	src/ghostmodel.cpp
 	src/plugin.cpp
 	src/trainer.cpp
+	src/trainer_buttons.cpp
 	src/trainer_commands.cpp
 	src/trainer_drive.cpp
 	src/trainer_finish.cpp

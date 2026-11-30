@@ -1197,4 +1197,38 @@ bool GetEntityBox(int entIndex, EntityBox &out) {
 	return true;
 }
 
+bool SetPlayerPassable(int entIndex, bool passable) {
+	constexpr int kDebris = 1, kPlayer = 5;  // COLLISION_GROUP_DEBRIS, COLLISION_GROUP_PLAYER
+	static int group = -2;  // where an entity keeps its collision group; -1: not found
+	if (group == -2) {
+		sdk::ServerClass *cls = FindServerClass(g_serverGame, "CBaseEntity");
+		group = cls ? FindPropOffset(cls->table, "m_CollisionGroup") : -1;
+	}
+	if (group < 0 || !g_globals || !g_globals->edicts || entIndex < 1 || entIndex > g_globals->maxClients) return false;
+	sdk::Edict &edict = g_globals->edicts[entIndex];
+	if (!edict.InUse()) return false;
+	int *field = reinterpret_cast<int *>(static_cast<char *>(edict.unknown) + group);
+	int wanted = passable ? kDebris : kPlayer;
+	if (*field == wanted) return true;
+	if (*field != kDebris && *field != kPlayer) return false;
+	*field = wanted;
+	edict.stateFlags |= kEdictChanged | kEdictFullyChanged;  // (the screens' copy of the player has to hear of it)
+	return true;
+}
+
+bool GetFloorButton(int entIndex, FloorButton &out) {
+	static int state = -2;  // where a floor button keeps "down" (m_bButtonState); -1: this game has no such field
+	if (state == -2) {
+		sdk::ServerClass *cls = FindServerClass(g_serverGame, "CPropFloorButton");
+		state = cls ? FindPropOffset(cls->table, "m_bButtonState") : -1;
+	}
+	EntityBox box;
+	if (state < 0 || !GetEntityBox(entIndex, box)) return false;
+	if (strcmp(box.className, "prop_floor_button") != 0 && strcmp(box.className, "prop_under_floor_button") != 0) return false;
+	out.className = box.className;
+	out.origin = box.origin;
+	out.down = static_cast<const char *>(g_globals->edicts[entIndex].unknown)[state] != 0;
+	return true;
+}
+
 }  // namespace engine

@@ -437,6 +437,10 @@ void CmdDebug(const sdk::CCommand &args) {
 		PrintPerf();
 		return;
 	}
+	if (args.ArgC() >= 3 && !strcmp(args.Arg(1), "buttons")) {
+		g_logButtons = atoi(args.Arg(2)) != 0;
+		return;
+	}
 	if (args.ArgC() >= 3 && !strcmp(args.Arg(1), "arrivals")) {
 		g_logArrivals = atoi(args.Arg(2)) != 0;
 		return;

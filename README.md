@@ -555,6 +555,15 @@ Where the changes are, under `third_party/chocolateloading/`:
   you touch follows the game's physics.
 - **Co-op catches.** The game makes a robot that flies fast catch what it looks at (no key needed). Driven robots
   do the same, and let go when the run's robot did.
+- **Button glitch as Orange.** Online, Orange can press and release a floor button within one server tick (land
+  on it, jump on the very next tick), which leaves some doors and bridges open for good; Team Retrieval's route
+  needs it. It works because Orange's commands reach the host in bursts. In split screen that never happens, so
+  when you play Orange with the bot, a hop that keeps you on the button for a single tick is given the same
+  result, and "BUTTON GLITCH" flashes. A longer hop is an ordinary press. Blue, the host in a real game, gets no
+  such help.
+- **Passing through the partner.** The driven robot goes where the run's robot went, wherever you are. Side by
+  side you pass through each other instead of colliding (you used to be stopped dead inside it). You can still
+  stand on its head.
 - **Co-op clock.** The level waits for both players before it starts, so there is no level clock to join: the
   run's clock starts when both robots stand in the level.
 - **The finish** is the level's own Challenge Mode flags. Touching them (both robots, in co-op) ends the attempt
@@ -630,6 +639,7 @@ The trainer files:
 | --- | --- |
 | `trainer.cpp` | the session and its attempts |
 | `trainer_drive.cpp` | players and the bot on the run's path |
+| `trainer_buttons.cpp` | the button glitch for a person playing Orange alone |
 | `trainer_ghosts.cpp` | the ghosts |
 | `trainer_hud.cpp` | the HUD's numbers |
 | `trainer_path.cpp` | the route line |

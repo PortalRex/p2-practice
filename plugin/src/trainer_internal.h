@@ -221,6 +221,7 @@ extern bool g_scanEdicts;
 extern int g_lastBadEdict;
 extern bool g_noGhostMove;
 extern bool g_logArrivals;
+extern bool g_logButtons;
 
 // trainer_hud.cpp
 extern bool g_drawnHud;
@@ -333,6 +334,9 @@ void ReleaseUseKeys();
 void SetDuckKey(bool down);
 void SetBotMovement();
 void DriveSlots();
+void WatchButtonGlitch();  // (trainer_buttons.cpp)
+void KeepBotsOutOfTheWay();
+void ReleasePassableBots();
 void MakeCatapult();
 void MoveObjects(bool all);
 void HandOverObjects();
