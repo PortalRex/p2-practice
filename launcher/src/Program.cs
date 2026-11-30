@@ -73,6 +73,7 @@ namespace P2Practice {
 					}
 					case "--game-running": if (next != null) { GameLauncher.GameRunningOverride = IsYes(next); i++; } break;
 					case "--steam-running": if (next != null) { GameLauncher.SteamRunningOverride = IsYes(next); i++; } break;
+					case "--steam-options": if (next != null) { GameLauncher.SteamOptionsOverride = GameLocator.AfterCommand(next); i++; } break;
 					case "--size":
 						if (next != null) {
 							var wh = next.ToLowerInvariant().Split('x');

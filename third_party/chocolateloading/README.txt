@@ -81,5 +81,12 @@ into ChocolateLoading itself, so they are no longer in the patches; 12 is the au
    that save. The first save now waits for the workers to be running (the author's fix, from the branch
    fix/copypool-worker-start).
 
+13. p2boost. Loaded early (chocoload.exe), ChocolateLoading took its per-frame hook in the client interface's
+   function table before any plugin was there. p2boost checks that table entry before it takes its own hook,
+   found it leading out of client.dll and switched all its fixes off ("loaded with partial features:
+   projected-shadow signature mismatch"). The hook now goes into the function itself, so the table is as the
+   game made it. (With its fixes on, p2boost's frame_queue_depth 2 crashes on a restore: P2 Practice keeps it
+   at 1 while save states are on.)
+
 Files: chocoload.exe (starts Portal 2 with the DLL loaded before the engine) and chocolateloading.dll. The
 launcher copies both into the Portal 2 folder when save states are on.

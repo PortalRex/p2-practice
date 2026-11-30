@@ -1,7 +1,7 @@
 From ea1782b85d758dbdc9c473cdb6453e20701ffe58 Mon Sep 17 00:00:00 2001
 From: PortalRex <35444194+PortalRex@users.noreply.github.com>
 Date: Tue, 10 Nov 2026 18:48:51 -0600
-Subject: [PATCH 09/10] pinset: an object only another snapshot refers to is
+Subject: [PATCH 09/11] pinset: an object only another snapshot refers to is
  not destroyed while its memory is away (crash in DestroyMP3StreamDecoder when
  a snapshot was replaced after a restore of an older one)
 

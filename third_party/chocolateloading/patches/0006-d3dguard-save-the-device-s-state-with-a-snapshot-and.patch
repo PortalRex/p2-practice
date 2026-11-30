@@ -1,7 +1,7 @@
 From 5ff8f7320497babe0bdb02a737f03bb911e71e5f Mon Sep 17 00:00:00 2001
 From: PortalRex <35444194+PortalRex@users.noreply.github.com>
 Date: Mon, 9 Nov 2026 20:38:38 -0600
-Subject: [PATCH 06/10] d3dguard: save the device's state with a snapshot and
+Subject: [PATCH 06/11] d3dguard: save the device's state with a snapshot and
  set it back at a restore (the shader API's memory of it went back, the device
  did not: wrong lighting for seconds after a restore)
 

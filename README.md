@@ -520,6 +520,12 @@ ChocolateLoading is running and the right build.
   none is saved: the next game start has your own values. The reasons: ChocolateLoading would otherwise switch the
   first three around every operation and wait four frames each time, and particles simulated on the job threads
   crashed the game after some restores.
+- **p2boost stays on, with one setting changed.** While save states are in use the plugin keeps p2boost's
+  `frame_queue_depth` at 1 (the game's own; p2boost's default is 2, and a restore crashes the game with it). The
+  console says so once. Its other fixes run as usual, and it is back at 2 when save states are switched off.
+- **Your Steam launch options come along.** The launcher starts the game through `chocoload.exe`, not through
+  Steam, so it adds Portal 2's launch options from Steam itself (what follows `%command%`, if you wrap the game in
+  another program). p2boost needs its `-vulkan` from there.
 
 ### Demos with save states
 
@@ -562,6 +568,7 @@ Where the changes are, under `third_party/chocolateloading/`:
 | 10 | An export tells a plugin how many saves and restores are done and how many failed | the plugin knows the moment its operation finished instead of waiting a number of frames |
 | 11 | A sound or video object that only another snapshot refers to is not destroyed twice | a crash when a save state was replaced after going back to an older one |
 | 12 | The first save waits for its copy threads to be running (the author's own fix) | a freeze in the first save |
+| 13 | The per-frame hook goes into the client's function, not into its interface's table | p2boost switched all its fixes off when the game was started through `chocoload.exe` |
 
 </details>
 
@@ -598,9 +605,10 @@ Where the changes are, under `third_party/chocolateloading/`:
   when you play Orange with the bot, a hop that keeps you on the button for a single tick is given the same
   result, and "BUTTON GLITCH" flashes. A longer hop is an ordinary press. Blue, the host in a real game, gets no
   such help.
-- **Passing through the partner.** The driven robot goes where the run's robot went, wherever you are. Side by
-  side you pass through each other instead of colliding (you used to be stopped dead inside it). You can still
-  stand on its head.
+- **The partner gives way.** The driven robot goes where the run's robot went, but never into you: where it would
+  be, it is put right beside you instead, and it returns to its path once you are clear. It stays solid, like a
+  real partner: you can stand on it, bump into it and be stopped by it in the air. While it gives way it is off
+  the run's path, so standing where it has to press a button keeps it off that button.
 - **Co-op clock.** The level waits for both players before it starts, so there is no level clock to join: the
   run's clock starts when both robots stand in the level.
 - **The finish** is the level's own Challenge Mode flags. Touching them (both robots, in co-op) ends the attempt

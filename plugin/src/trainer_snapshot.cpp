@@ -1,8 +1,11 @@
 // Save states (ChocolateLoading snapshots) for retries, and what they need of the game's threads and demos.
 #include "trainer_internal.h"
 
+#include <chrono>
 #include <ctime>
 #include <filesystem>
+
+#include "ui/gfx.h"
 
 namespace trainer {
 
@@ -44,7 +47,42 @@ bool SnapshotsUsable() {
 const char *const kThreadCvars[] = {"host_thread_mode", "snd_mix_async", "net_queued_packet_thread"};
 constexpr const char *kParticlesCvar = "r_threaded_particles";
 
+// p2boost (the performance plugin) lets the render thread run two frames behind the game instead of one
+// ("p2boost_fix frame_queue_depth", 2 by default). ChocolateLoading holds the render thread at a safe point for a
+// save or a restore, but knows only of the game's one queued frame: with p2boost's second one under way, the
+// first restore crashed the game. So that fix is at 1, the game's own, from the first use of save states until
+// they are switched off or the plugin goes; p2boost's other fixes stay as they are. (p2boost keeps no settings:
+// the next game start has its defaults.) The frames queued when it is switched have to be drawn before a save or
+// a restore is safe: Settled says when.
+namespace {
+bool g_boostQueueHeld = false;
+int g_boostHeldAtView = 0;
+std::chrono::steady_clock::time_point g_boostHeldAt;
+}  // namespace
+
+static void HoldBoostQueue() {
+	if (g_boostQueueHeld || !engine::CommandExists("p2boost_fix")) return;
+	g_boostQueueHeld = true;
+	g_boostHeldAtView = gfx::LevelViewsDrawn();
+	g_boostHeldAt = std::chrono::steady_clock::now();
+	engine::Execute("p2boost_fix frame_queue_depth 1");
+	engine::Print("p2boost's frame_queue_depth is at 1 while save states are on (at 2 a restored save state crashes the game).\n");
+}
+
+void ReleaseBoostQueue() {
+	if (!g_boostQueueHeld) return;
+	g_boostQueueHeld = false;
+	if (engine::CommandExists("p2boost_fix")) engine::Execute("p2boost_fix frame_queue_depth 2");
+}
+
+// (eight views drawn since, which is four frames in split screen; or a second, should nothing be drawn at all)
+static bool BoostQueueSettled() {
+	if (!g_boostQueueHeld) return !engine::CommandExists("p2boost_fix");
+	return gfx::LevelViewsDrawn() - g_boostHeldAtView >= 8 || std::chrono::steady_clock::now() - g_boostHeldAt > std::chrono::seconds(1);
+}
+
 void PinThreads() {
+	HoldBoostQueue();
 	if (g.threadsPinned) return;
 	g.threadsPinned = true;
 	for (size_t i = 0; i < std::size(kThreadCvars); i++) {
@@ -197,7 +235,7 @@ void TakeSnapshotIfDue() {
 		return;
 	}
 	if (--g.save.dueIn > 0) return;
-	if (!ThreadsOff()) {
+	if (!ThreadsOff() || !BoostQueueSettled()) {
 		g.save.dueIn = 1;  // (a tick later, when the game has run the commands that switch them off)
 		return;
 	}
@@ -234,6 +272,7 @@ bool RestoreSnapshot(int handover, bool watch) {
 	// the other robot now, say, the person would be back in the one they had)
 	if (!(g.save.choices == CurrentChoices())) return false;
 	PinThreads();
+	if (!BoostQueueSettled()) return false;  // (p2boost came in after the save: this retry restarts the level)
 	g.watch = watch;
 	g.handover = handover;
 	g.segment = g.route.SegmentAt(handover);
@@ -272,6 +311,7 @@ bool RestoreBase(int leadStart) {
 	// (whatever the settings were when it was taken: the attempt is set up afresh in it, robots, partner and ghosts)
 	if (g_logArrivals) engine::Print("[clock] going back to the base save state (run tick %d, level clock %d) for the attempt at %d\n", g.save.baseCursor, g.save.baseClock, g.handover);
 	PinThreads();
+	if (!BoostQueueSettled()) return false;
 	g.mode = Mode::GoingBack;
 	engine::FlushScript();
 	StopDemoForRestore();

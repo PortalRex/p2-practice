@@ -1,7 +1,7 @@
 From 740860b48282bd9d0bed0ad73a69601d9970e5de Mon Sep 17 00:00:00 2001
 From: PortalRex <35444194+PortalRex@users.noreply.github.com>
 Date: Sun, 8 Nov 2026 20:37:17 -0600
-Subject: [PATCH 04/10] control: no 4-frame wait when the threading cvars have
+Subject: [PATCH 04/11] control: no 4-frame wait when the threading cvars have
  been 0 for a while; frame count in the snap_load line
 
 ---

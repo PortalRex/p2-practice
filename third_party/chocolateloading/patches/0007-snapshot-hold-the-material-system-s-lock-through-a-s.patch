@@ -1,7 +1,7 @@
 From 526953fb462f7f671855e9db65c259a49ee3518f Mon Sep 17 00:00:00 2001
 From: PortalRex <35444194+PortalRex@users.noreply.github.com>
 Date: Tue, 10 Nov 2026 08:01:20 -0600
-Subject: [PATCH 07/10] snapshot: hold the material system's lock through a
+Subject: [PATCH 07/11] snapshot: hold the material system's lock through a
  save and a restore, so queued rendering stays on (no render thread stop and
  start around every operation); snap_opt render_lock
 

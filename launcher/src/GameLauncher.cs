@@ -62,6 +62,58 @@ namespace P2Practice {
 			catch (ArgumentException) { return null; }
 		}
 
+		// The launch options the player gave a game in Steam (Properties > Launch Options), as Steam would add them
+		// to the game's command line: what follows %command% where they wrap the game in another program, else all
+		// of them. "" when there are none. For the starts that don't go through Steam, which would otherwise lose
+		// them: a "-vulkan" there is what p2boost needs to do anything.
+		public static string LaunchOptions(string appId) {
+			string steam = SteamValue("SteamPath");
+			if (steam == null) return "";
+			try {
+				string file = null;
+				// the account that is signed in (0 while Steam is not running), else the one whose settings changed last
+				object active = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam\ActiveProcess", "ActiveUser", null);
+				if (active is int && (int)active != 0) file = Path.Combine(steam, "userdata", ((uint)(int)active).ToString(), "config", "localconfig.vdf");
+				if (file == null || !File.Exists(file)) {
+					string users = Path.Combine(steam, "userdata");
+					if (!Directory.Exists(users)) return "";
+					file = Directory.GetDirectories(users).Select(d => Path.Combine(d, "config", "localconfig.vdf")).Where(File.Exists)
+						.OrderByDescending(f => File.GetLastWriteTimeUtc(f)).FirstOrDefault();
+				}
+				return file == null ? "" : AfterCommand(AppLaunchOptions(File.ReadAllText(file), appId));
+			} catch (Exception ex) {
+				if (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is ArgumentException) return "";
+				throw;
+			}
+		}
+
+		public static string AfterCommand(string options) {
+			int at = options.IndexOf("%command%", StringComparison.OrdinalIgnoreCase);
+			return Regex.Replace(at < 0 ? options : options.Substring(at + "%command%".Length), @"\s+", " ").Trim();
+		}
+
+		// "LaunchOptions" of one game in the text of Steam's localconfig.vdf (... "apps" { "<id>" { ... } } ...)
+		public static string AppLaunchOptions(string vdf, string appId) {
+			var path = new List<string>(); // the keys of the blocks the reader is inside
+			string key = null;
+			for (int i = 0; i < vdf.Length; i++) {
+				char c = vdf[i];
+				if (c == '{') { path.Add(key ?? ""); key = null; continue; }
+				if (c == '}') { if (path.Count > 0) path.RemoveAt(path.Count - 1); key = null; continue; }
+				if (c != '"') continue;
+				var text = new StringBuilder();
+				for (i++; i < vdf.Length && vdf[i] != '"'; i++) {
+					if (vdf[i] == '\\' && i + 1 < vdf.Length) i++; // \" and \\ stand for the character itself
+					text.Append(vdf[i]);
+				}
+				if (key == null) { key = text.ToString(); continue; }
+				bool inApp = path.Count >= 2 && path[path.Count - 1] == appId && path[path.Count - 2].Equals("apps", StringComparison.OrdinalIgnoreCase);
+				if (inApp && key.Equals("LaunchOptions", StringComparison.OrdinalIgnoreCase)) return text.ToString();
+				key = null;
+			}
+			return "";
+		}
+
 		// Steam stores its path in lower case; show the folder as Explorer does.
 		static string ActualCase(string path) {
 			try {
@@ -108,6 +160,8 @@ namespace P2Practice {
 
 		// for tests: say whether the game / Steam counts as running, instead of looking (--game-running, --steam-running)
 		public static bool? GameRunningOverride, SteamRunningOverride;
+		// for tests: the player's Steam launch options, instead of reading Steam's settings (--steam-options)
+		public static string SteamOptionsOverride;
 
 		enum GameState { NotRunning, Running, AnotherCopy }
 
@@ -173,16 +227,24 @@ namespace P2Practice {
 
 			// start the game: through ChocolateLoading's loader for save states (it starts portal2.exe itself, with
 			// Steam up), else through Steam when it's running (as the library does), else directly
-			string args = "-novid +exec " + ExecName(LaunchCfg) + (extra.Length > 0 ? " " + extra : "");
 			string steam = SteamRunning() ? GameLocator.SteamExe() : null;
-			string exe;
+			string exe, first = "";
 			if (r.Options.SaveStates) {
 				if (steam == null) return Fail("Save states start the game through ChocolateLoading, which needs Steam running. Start Steam, then launch again.");
 				exe = Path.Combine(r.GameDir, ChocoExe);
 			} else {
 				exe = steam ?? Path.Combine(r.GameDir, "portal2.exe");
-				args = (steam != null ? "-applaunch " + SteamAppId + " " : "-steam ") + args;
+				first = steam != null ? "-applaunch " + SteamAppId + " " : "-steam ";
 			}
+			// Steam adds the player's launch options to a game it starts. A start that goes around it would lose them
+			// (and with "-vulkan" gone, p2boost does nothing): they are added here, before the launcher's own "extra",
+			// which has the last word as it does through Steam.
+			string own = exe == steam ? "" : SteamOptionsOverride ?? GameLocator.LaunchOptions(SteamAppId);
+			if (own.Length > 0) {
+				notes.Add("With your Steam launch options (" + own + ").");
+				tail = "  " + string.Join(" ", notes);
+			}
+			string args = first + "-novid +exec " + ExecName(LaunchCfg) + (own.Length > 0 ? " " + own : "") + (extra.Length > 0 ? " " + extra : "");
 			string commandLine = "\"" + exe + "\" " + args;
 			if (App.DryRun) {
 				App.Log("launch: " + what);

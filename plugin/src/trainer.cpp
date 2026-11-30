@@ -297,7 +297,6 @@ void Undim() {
 
 // Takes the trainer's protection off everyone again
 void UnshieldPlayers() {
-	ReleasePassableBots();
 	for (const Slot &slot : g.slots)
 		if (slot.entIndex) {
 			engine::Script("::PP.Shield(%d,0)", slot.entIndex);
@@ -397,7 +396,6 @@ bool WorldEventsBetween(int after, int upTo) {
 
 // Puts everyone on the route at the lead-in's start and lets the run play itself to the handover.
 void BeginLeadIn() {
-	ReleasePassableBots();  // (the people are driven again: everyone is where the run had them)
 	ScheduleSnapshot();
 	g.cursor = g.leadStart;
 	SetPortals(Driver(), DriverTick(g.cursor));
@@ -769,7 +767,6 @@ void TickRun() {
 	SyncChallengeClock();
 	FollowTrace();
 	DriveSlots();
-	KeepBotsOutOfTheWay();
 	WatchButtonGlitch();
 	MoveObjects(false);
 	PlacePortals();
@@ -902,6 +899,7 @@ void Shutdown() {
 	}
 	ForgetSaveState();  // (no waiting for a save state on its way: the game gets its settings back now)
 	Stop(false);
+	ReleaseBoostQueue();
 	g.botPartner = false;
 	KeepWholeScreen(false);  // (the game's own split-screen settings are back)
 	g = Session{};

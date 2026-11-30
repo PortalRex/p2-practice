@@ -337,7 +337,6 @@ void SetDuckKey(bool down);
 void SetBotMovement();
 void DriveSlots();
 void WatchButtonGlitch();  // (trainer_buttons.cpp)
-void KeepBotsOutOfTheWay();
 bool LevelOnScreen();
 
 // A whole run, level after level (trainer_fullgame.cpp)
@@ -350,8 +349,8 @@ void FullGameOnLevelShutdown();
 bool FullGameResumes();           // the level that came up is the one an attempt was under way in
 bool FullGameTakeResume();        // ... and that attempt's clock and players are put back (once)
 void CmdRun(const sdk::CCommand &args);
+void ReleaseBoostQueue();         // p2boost's queued frames as they were (trainer_snapshot.cpp)
 void UseRoute(Route &&route);     // makes a route the one practiced against, as prac_load does
-void ReleasePassableBots();
 void MakeCatapult();
 void MoveObjects(bool all);
 void HandOverObjects();

@@ -1,7 +1,7 @@
 From acb7e70c2fea52bdd814637acc0ba92e3237fdf4 Mon Sep 17 00:00:00 2001
 From: PortalRex <35444194+PortalRex@users.noreply.github.com>
 Date: Tue, 10 Nov 2026 08:01:47 -0600
-Subject: [PATCH 08/10] control: count the saves and restores done and the
+Subject: [PATCH 08/11] control: count the saves and restores done and the
  requests failed; export ChocoGetSnapshotStatus so a plugin can wait for the
  operation it asked for
 

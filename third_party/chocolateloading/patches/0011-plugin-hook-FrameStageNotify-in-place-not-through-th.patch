@@ -1,0 +1,49 @@
+From 7ace8d59a9de55b43c71c731c66c8bdc636b92bd Mon Sep 17 00:00:00 2001
+From: PortalRex <35444194+PortalRex@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 17:12:47 -0600
+Subject: [PATCH 11/11] plugin: hook FrameStageNotify in place, not through the
+ interface's table (loaded early, the table entry led out of client.dll and
+ p2boost, which checks it, switched all its fixes off)
+
+---
+ src/plugin.cpp | 21 +++++++++++++++++++--
+ 1 file changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/src/plugin.cpp b/src/plugin.cpp
+index abaf512..737f681 100644
+--- a/src/plugin.cpp
++++ b/src/plugin.cpp
+@@ -95,11 +95,28 @@ static void __fastcall H_FrameStageNotify(void* self, void*, int stage) {
+     o_FrameStageNotify(self, stage);
+ }
+ 
++// The hook goes into the function itself, not into the interface's table. Loaded early, this module is there
++// before the plugins, and one that checks the table before taking its own hook found an entry that did not lead
++// into client.dll: p2boost then refused its projected-shadow fix and with it all the others ("loaded with partial
++// features", fixes disabled). With the function hooked in place the table is as the game made it, and whoever hooks
++// the table afterwards comes before this hook, as it should. Only where the entry already leads elsewhere (another
++// module's hook, taken before this one) or the function's first instructions can't be moved is the table used.
++static bool g_frame_hooked = false;
++
+ static bool hook_frame(void* client) {
+     if (!client) return false;
++    if (g_frame_hooked) return true;
+     void** vt = *(void***)client;
+-    if (vt[clientslot::FrameStageNotify] == (void*)H_FrameStageNotify) return true;   // already hooked
+-    return util::HookVTableSlot(client, clientslot::FrameStageNotify, (void*)H_FrameStageNotify, (void**)&o_FrameStageNotify);
++    void* fn = vt[clientslot::FrameStageNotify];
++    MEMORY_BASIC_INFORMATION table, target;
++    bool in_client = VirtualQuery(vt, &table, sizeof(table)) && VirtualQuery(fn, &target, sizeof(target)) &&
++                     table.AllocationBase == target.AllocationBase;
++    if (in_client && util::InlineHookAt(fn, (void*)H_FrameStageNotify, (void**)&o_FrameStageNotify)) {
++        util::Log("FrameStageNotify hooked in place");
++        return g_frame_hooked = true;
++    }
++    util::Log("FrameStageNotify hooked through the interface's table (%s)", in_client ? "its first instructions can't be moved" : "the entry is another module's");
++    return g_frame_hooked = util::HookVTableSlot(client, clientslot::FrameStageNotify, (void*)H_FrameStageNotify, (void**)&o_FrameStageNotify);
+ }
+ 
+ // ---- early loader ---------------------------------------------------------------------------------
+-- 
+2.43.0.windows.1
+
