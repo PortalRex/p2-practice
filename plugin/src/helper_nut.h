@@ -501,6 +501,17 @@ R"nut(
 	texts.clear()
 }
 
+// A save holds the ghosts and texts that stood in the level when it was made, and a save loaded brings them back
+// with nothing that knows of them (this script starts anew): they go, before new ones are made
+::PP.ClearLeftovers <- function() {
+	local gone = []
+	for (local e = Entities.First(); e != null; e = Entities.Next(e)) {
+		local name = e.GetName()
+		if (name.find("p2practice_ghost") == 0 || name.find("p2practice_text") == 0) gone.push(e)
+	}
+	foreach (e in gone) e.Destroy()
+}
+
 // The portal with this entity index, or null
 ::PP.Portal <- function(index) {
 	local e = null

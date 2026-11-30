@@ -1,5 +1,5 @@
 # The route builder without the engine: shared by the plugin and the command-line tools
-add_library(p2route_lib STATIC src/route.cpp src/maps.cpp)
+add_library(p2route_lib STATIC src/route.cpp src/playlist.cpp src/maps.cpp)
 target_compile_features(p2route_lib PUBLIC cxx_std_17)
 target_include_directories(p2route_lib PUBLIC src)
 target_link_libraries(p2route_lib PUBLIC p2demo)
@@ -25,6 +25,7 @@ add_library(p2practice SHARED
 	src/trainer_commands.cpp
 	src/trainer_drive.cpp
 	src/trainer_finish.cpp
+	src/trainer_fullgame.cpp
 	src/trainer_ghosts.cpp
 	src/trainer_hud.cpp
 	src/trainer_path.cpp

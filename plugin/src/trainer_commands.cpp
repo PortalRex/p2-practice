@@ -60,6 +60,14 @@ void CmdLoad(const sdk::CCommand &args) {
 	}
 	Route route;
 	if (!LoadRoute(args, route)) return;
+	FullGameStop();  // (one run of one level now)
+	UseRoute(std::move(route));
+	PrintLines(route::Describe(g.route));
+	if (MapMatches()) engine::Print("Ready. prac_start [part] to practice, prac_watch [part] to ride along.\n");
+	else engine::Print("Load %s to practice it (%s).\n", g.route.name.c_str(), LoadCommand().c_str());
+}
+
+void UseRoute(Route &&route) {
 	Stop(false);
 	g.route = std::move(route);
 	g.hasRoute = true;
@@ -69,9 +77,6 @@ void CmdLoad(const sdk::CCommand &args) {
 	g.results.clear();
 	g.attempts = 0;
 	g.worldReached = g.levelTouched ? g.route.lastTick : g.route.firstTick - 1;
-	PrintLines(route::Describe(g.route));
-	if (MapMatches()) engine::Print("Ready. prac_start [part] to practice, prac_watch [part] to ride along.\n");
-	else engine::Print("Load %s to practice it (%s).\n", g.route.name.c_str(), LoadCommand().c_str());
 }
 
 void CmdInfo(const sdk::CCommand &) {
@@ -158,6 +163,7 @@ void CmdPrev(const sdk::CCommand &) {
 
 void CmdStop(const sdk::CCommand &) {
 	Stop(true);
+	FullGameStop();
 }
 
 void CmdAuto(const sdk::CCommand &args) {
@@ -491,6 +497,7 @@ void CmdHelp(const sdk::CCommand &) {
 	engine::Print("  prac_compare <demo> [partner's]     part-by-part times of another run against the loaded one\n");
 	engine::Print("  prac_set [name value]               settings\n");
 	engine::Print("  prac_auto [watch] <part> | at <s>   start by itself when the route's map is up (the launcher uses this)\n");
+	engine::Print("  prac_run <folder> [level]           a whole run, level after level: the demos of a full-game run\n");
 	engine::Print("  prac_stop                           stop\n");
 }
 
@@ -504,6 +511,7 @@ const std::vector<Command> kCommands = {
 	{"prac_next", CmdNext, "prac_next - practice the next part", true},
 	{"prac_prev", CmdPrev, "prac_prev - practice the previous part", true},
 	{"prac_watch", CmdWatch, "prac_watch [part] - ride along with the recorded run", true},
+	{"prac_run", CmdRun, "prac_run <folder> [level] | off - play a whole run level after level (the demos of a full-game run)", false},
 	{"prac_stop", CmdStop, "prac_stop - stop practicing", true},
 	{"prac_auto", CmdAuto, "prac_auto [watch] <part> | [watch] at <seconds> | off - start by itself when the route's map is up", false},
 	{"prac_role", CmdRole, "prac_role <blue|orange|auto> - the robot you play when alone in co-op", false},

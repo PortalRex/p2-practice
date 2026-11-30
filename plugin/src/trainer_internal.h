@@ -149,6 +149,8 @@ struct Session {
 	bool screenHeld = false;      // ... and the game cannot split it (from the attempt's set-up to the level's end)
 	std::vector<int> placedBots;  // the bots the trainer put in place this tick, with the game's movement off for them
 	int waitTicks = 0;
+	int viewsAtLoad = 0;          // gfx::LevelViewsDrawn when this level was loaded
+	int ticksSinceLoad = 0;       // ticks this level has run
 	std::vector<Ghost> ghosts;  // one per robot of the run
 	std::set<std::string> registeredModels;  // ghost models registered with the game in this map load
 	std::string recordNext;  // development: a demo name to start recording under when the next attempt begins
@@ -336,6 +338,19 @@ void SetBotMovement();
 void DriveSlots();
 void WatchButtonGlitch();  // (trainer_buttons.cpp)
 void KeepBotsOutOfTheWay();
+bool LevelOnScreen();
+
+// A whole run, level after level (trainer_fullgame.cpp)
+bool FullGameActive();
+bool FullGameHasNextLevel();      // the run goes on after the level being played
+std::string FullGameLine();       // "LEVEL 12/64 · RUN +1.35", for the flash at a level's start
+void FullGameStop();
+void FullGameOnLevelInit(const char *mapName);  // the game loaded a level: the run's demos of it become the route
+void FullGameOnLevelShutdown();
+bool FullGameResumes();           // the level that came up is the one an attempt was under way in
+bool FullGameTakeResume();        // ... and that attempt's clock and players are put back (once)
+void CmdRun(const sdk::CCommand &args);
+void UseRoute(Route &&route);     // makes a route the one practiced against, as prac_load does
 void ReleasePassableBots();
 void MakeCatapult();
 void MoveObjects(bool all);

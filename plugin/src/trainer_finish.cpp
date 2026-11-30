@@ -84,6 +84,8 @@ void TrackPlayers() {
 		constexpr int kReplayFlagsTicks = 10;
 		bool arrived = g.replaying ? g.cursor >= LastDrivenTick() + (g.flagsUp ? kReplayFlagsTicks : 0)
 		                           : !g.flagsUp && (toEnd < kFinishRadius || (slot.progress >= g.route.timerEnd - 2 && toEnd < 2 * kFinishRadius));
+		// (a whole run: a level ends when the game leaves it for the next, which is where the run's demo of it ends)
+		if (FullGameHasNextLevel()) arrived = false;
 		if (arrived) {
 			slot.finished = true;
 			// (a replay ends where its run ends, by definition; a person where they were seen arriving)

@@ -60,6 +60,7 @@ SAR and p2boost, on DirectX 9 and with `-vulkan`.
 
 **How it behaves**
 
+- [A whole run](#a-whole-run)
 - [How a part starts](#how-a-part-starts)
 - [Save states](#save-states)
 - [What a demo gives](#what-a-demo-gives)
@@ -245,6 +246,7 @@ Sets up [save states](#save-states) for you.
 | `prac_compare <demo> [partner's demo]` | part-by-part times of another run against the loaded one |
 | `prac_set [name value]` | [settings](#settings) |
 | `prac_auto [watch] <part> \| [watch] at <seconds> \| off` | start by itself once the run's map is up (the launcher uses this) |
+| `prac_run <folder> [level]` | play [a whole run](#a-whole-run), level after level |
 | `prac_stop` | stop |
 
 **Loading a level yourself**
@@ -330,6 +332,41 @@ key. The game goes on looking for an object for half a second after a press; an 
 shows as picked up.
 
 It works in single player, and for the host in co-op.
+
+## A whole run
+
+`prac_run <folder>` plays a full-game run back to back: every demo in that folder, level after level, outside
+Challenge Mode. The folder is a path, or a folder under `portal2/` or `portal2/demos/` (put a path with a drive
+letter in quotes).
+
+```
+prac_run fullgame/2024-07-22_22-42-57
+prac_run "D:/runs/my pb" 12
+prac_run off
+```
+
+- **Order.** The demos are taken in the order SAR numbered them (`name.dem`, `name_2.dem`, `name_3.dem`, ...).
+- **Each level** starts by itself from its first moment of control, against that level's demos, with the ghost,
+  the clock and the route as usual. The level is played as the game loaded it; it is not restarted to line up.
+- **The next level** comes when the game takes you there (the lift, the exit). The level's time is printed, from
+  its load to the next one's, with the total against the run so far. The flash at each level's start shows the
+  same: `LEVEL 12/64 · RUN +1.35`.
+- **Save-loads.** A run that loaded saves has several demos of one level; they are joined into that level's one
+  run. Saves stay on: load one yourself, or die, and the attempt goes on where its clock was.
+- **A restarted level.** Where the run has a level several times in a row, the last of them is played against.
+- **`[level]`** starts at that level: its number in the run, or its map name.
+- **`prac_retry`** starts the current level again. **`prac_stop`** or **`prac_run off`** puts the run away.
+
+Co-op works the same, alone with the bot or with a real partner (you host the first level yourself; the rest
+follows). A folder with one player's demos is enough; with both players' demos in it, each level uses both. The
+hub between courses counts as a level too.
+
+Not there yet:
+
+- It has a console command only: no page in the menu or the launcher.
+- The clock on screen is the level's; the total is in the flash and the console.
+- A level the run left by loading a save from another level (it happens once in some single-player runs) is
+  played against the part of it the run did play.
 
 ## How a part starts
 
@@ -622,6 +659,7 @@ launcher\build.bat
 | --- | --- |
 | `core/` | reads demos (no dependencies; ported from the demo viewer's parser and checked against it) |
 | `plugin/src/route.cpp` | builds the route from demos |
+| `plugin/src/playlist.cpp` | a folder of demos as a whole run: the levels in order, a level's demos joined |
 | `plugin/src/trainer*.cpp` | the practice session, one file per job (below) |
 | `plugin/src/bhop.cpp`, `use.cpp` | the bhop trainer and the use trainer |
 | `plugin/src/engine.cpp` | everything that touches the game, apart from drawing |
@@ -640,6 +678,7 @@ The trainer files:
 | `trainer.cpp` | the session and its attempts |
 | `trainer_drive.cpp` | players and the bot on the run's path |
 | `trainer_buttons.cpp` | the button glitch for a person playing Orange alone |
+| `trainer_fullgame.cpp` | a whole run, level after level (`prac_run`) |
 | `trainer_ghosts.cpp` | the ghosts |
 | `trainer_hud.cpp` | the HUD's numbers |
 | `trainer_path.cpp` | the route line |

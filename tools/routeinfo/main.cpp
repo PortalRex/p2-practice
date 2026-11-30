@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "p2demo/demo.h"
+#include "playlist.h"
 #include "route.h"
 
 namespace {
@@ -83,6 +84,29 @@ int Inputs(const char *path, int from, int to) {
 			       input.param.c_str());
 	for (const auto &cmd : demo.userCmds)
 		if (cmd.tick >= from && cmd.tick <= to) printf("%5d cmd    slot %2d  number %d  buttons %d\n", cmd.tick, cmd.slot, cmd.commandNumber, cmd.buttons);
+	return 0;
+}
+
+// Development aid: a folder of demos as a whole run, level by level (what prac_run plays)
+int Playlist(const char *folder) {
+	std::vector<playlist::Level> levels;
+	std::string error;
+	if (!playlist::Read(folder, levels, error)) return fprintf(stderr, "%s\n", error.c_str()), 1;
+	int total = 0;
+	for (size_t i = 0; i < levels.size(); i++) {
+		route::Route route;
+		if (!playlist::Load(levels[i], route, error)) {
+			printf("%3d %-28s %d demo%s: %s\n", static_cast<int>(i) + 1, levels[i].map.c_str(), static_cast<int>(levels[i].files.size()),
+			       levels[i].files.size() == 1 ? "" : "s", error.c_str());
+			continue;
+		}
+		total += route.lastTick - route.firstTick;
+		printf("%3d %-28s %d demo%s%s  ticks %d..%d  timer %d..%d  %d parts  first part at %d\n", static_cast<int>(i) + 1, levels[i].map.c_str(),
+		       static_cast<int>(levels[i].files.size()), levels[i].files.size() == 1 ? "" : "s", levels[i].partnerFiles.empty() ? "" : " + partner's",
+		       route.firstTick, route.lastTick, route.timerStart, route.timerEnd, static_cast<int>(route.segments.size()),
+		       route.segments.empty() ? -1 : route.segments[0].startTick);
+	}
+	printf("%d levels, %s of play\n", static_cast<int>(levels.size()), route::FormatTime(total / 60.0f).c_str());
 	return 0;
 }
 
@@ -171,9 +195,10 @@ int main(int argc, char **argv) {
 	if ((args.size() == 2 || args.size() == 3) && args[0] == "info") return Info({args.begin() + 1, args.end()}, text);
 	if (args.size() >= 4 && args[0] == "samples")
 		return Samples({args.begin() + 1, args.end() - 2}, atoi(args[args.size() - 2].c_str()), atoi(args[args.size() - 1].c_str()));
+	if (args.size() == 2 && args[0] == "playlist") return Playlist(args[1].c_str());
 	if (args.size() == 4 && args[0] == "inputs") return Inputs(args[1].c_str(), atoi(args[2].c_str()), atoi(args[3].c_str()));
 	fprintf(stderr, "usage: p2route scan <demo> | p2route info [--text] <demo> [partner demo] |\n"
 	                "       p2route samples <demo> [partner demo] <first tick> <last tick> |\n"
-	                "       p2route inputs <demo> <first tick> <last tick>\n");
+	                "       p2route inputs <demo> <first tick> <last tick> | p2route playlist <folder>\n");
 	return 1;
 }

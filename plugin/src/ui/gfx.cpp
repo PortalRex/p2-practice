@@ -215,9 +215,12 @@ void *WorldContext() {
 	return context;
 }
 
+std::atomic<int> g_viewsDrawn{0};
+
 void __fastcall ViewHook(void *self, void *) {
 	Passing call(g_view);
 	reinterpret_cast<void(__thiscall *)(void *)>(call.next)(self);
+	if (call.own) g_viewsDrawn++;
 	if (!call.own || !g_ready || !g_drawWorld || g_worldBroken) return;
 	perf::Scope timed(perf::kPaint);
 	g_inWorld = true;
@@ -459,6 +462,7 @@ bool Ready() { return g_ready; }
 void SetDrawCallback(void (*draw)()) { g_draw = draw; }
 
 void SetWorldCallback(void (*draw)()) { g_drawWorld = draw; }
+int LevelViewsDrawn() { return g_viewsDrawn; }
 bool WorldReady() { return g_ready && !g_worldBroken; }
 
 void WorldQuads(const WorldVertex *corners, int quads) {

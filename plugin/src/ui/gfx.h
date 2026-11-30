@@ -81,6 +81,9 @@ struct WorldVertex {
 	Color color;
 };
 void SetWorldCallback(void (*draw)());
+// How many views of a level the game has drawn since the plugin loaded (two a frame in split screen). It stands
+// still while a level is loading, and at the menu.
+int LevelViewsDrawn();
 // False when the game's 3D drawing wasn't found (said once in the console): nothing is drawn in the level
 bool WorldReady();
 // Four-cornered shapes, four vertices each, going round the shape; seen from both sides. Only inside the world

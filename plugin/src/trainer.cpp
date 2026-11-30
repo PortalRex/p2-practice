@@ -13,6 +13,7 @@
 
 #include "helper_nut.h"
 #include "perf.h"
+#include "ui/gfx.h"
 
 namespace trainer {
 
@@ -32,7 +33,8 @@ void EnsureHelper() {
 void EnsureCheats() {
 	// No saves while practicing: the level's own autosaves would capture a level full of the trainer's doing, and
 	// a death would then load one of those instead of starting the level again.
-	if (!g.savesOff) {
+	// (not in a whole run: full-game runs load saves, and the person may too)
+	if (!g.savesOff && !FullGameActive()) {
 		engine::Execute("save_disable 1");
 		g.savesOff = true;
 	}
@@ -477,6 +479,42 @@ void Approach() {
 	BeginLeadIn();
 }
 
+// A whole run: the level came back in the middle of an attempt (the person loaded a save, or died). Nobody is
+// moved: the level is as the game brought it back, and the attempt goes on from where its clock was, with the
+// ghosts, the texts and the route line made again (the old ones went with the level).
+void ResumeAttempt() {
+	EnsureCheats();
+	EnsureHelper();
+	if (!FullGameTakeResume()) return;
+	g.cursor += g.waitTicks;  // (the ticks waited for the level to be up count as played)
+	engine::Script("::PP.ClearLeftovers()");  // (a loaded save's own ghosts and texts)
+	std::vector<Slot> before = g.slots;
+	std::string problem;
+	if (!AssignSlots(problem)) {
+		Stop(false);
+		return;
+	}
+	for (size_t i = 0; i < g.slots.size() && i < before.size(); i++) {
+		g.slots[i].progress = before[i].progress;
+		g.slots[i].partStart = before[i].partStart;
+		g.slots[i].part = before[i].part;
+	}
+	g.botPartner = false;
+	for (const Slot &slot : g.slots)
+		if (slot.entIndex && !slot.human) g.botPartner = true;
+	g.screenHeld = true;
+	KeepWholeScreen(true);
+	ShieldPlayers(true);
+	ClearGhosts();
+	RegisterGhostModels();
+	CreateGhosts();
+	g.flagsUp = false;
+	for (const Slot &slot : g.slots)
+		if (ShowsHud(slot)) SetupHud(slot.entIndex);
+	g.mode = Mode::Run;
+	SetUpRoute();
+}
+
 // A route is practiced in the mode it was run in. Challenge Mode is where the finish flags and the game's own
 // clock are, where no saves are kept and a death starts the level again; the game picks the mode when the
 // players spawn.
@@ -554,6 +592,10 @@ void Start(int handover, bool watch) {
 	}
 	int first = FirstCommonTick(g.route);
 	handover = std::clamp(BeforePortalTrip(BeforeStuck(handover)), first, std::max(first, g.route.timerEnd - 1));
+	// A whole run's level is played as it came: the first attempt in it never restarts it. Where the level's clock
+	// is already past the run's first moment of control, the person takes over a moment from now instead.
+	if (FullGameActive() && g.worldReached < first && LevelClock() != kNoClock)
+		handover = std::clamp(std::max(handover, LevelClock() + kShortestLeadTicks + 2), first, std::max(first, g.route.timerEnd - 1));
 	if (RestoreSnapshot(handover, watch)) return;
 	RestoreSpeed();
 	g.watch = watch;
@@ -590,7 +632,7 @@ void StartPart(int part, bool watch) {
 // setting says otherwise (a chamber run is a Challenge Mode run as far as the boards are concerned, and the
 // flags give the time)
 bool ChallengeMode() {
-	return g.route.challenge || g_set.challenge;
+	return g.route.challenge || (g_set.challenge && !FullGameActive());
 }
 
 bool AllTrackedFinished() {
@@ -647,7 +689,8 @@ void TickLeadIn() {
 		g.mode = Mode::Run;
 		ShieldPlayers(true);  // the people are on their own again; bots stay protected
 		HandOverObjects();
-		Flash(0.8f, g.replaying ? "REPLAY" : "GO");
+		if (FullGameActive()) Flash(2.5f, FullGameLine());
+		else Flash(0.8f, g.replaying ? "REPLAY" : "GO");
 	}
 	g.cursor++;
 }
@@ -783,8 +826,23 @@ void TickWaitForPlayers() {
 	// without, once everyone has stood in the level for a moment.
 	int clock = LevelClock();
 	++g.waitTicks;
+	if (FullGameResumes()) {
+		if (g.waitTicks >= 8 && LevelOnScreen()) ResumeAttempt();
+		return;
+	}
 	if (clock == kNoClock ? g.waitTicks < 45 : (g.waitTicks < 8 || clock < FirstCommonTick(g.route))) return;
+	if (!LevelOnScreen()) return;
 	Approach();
+}
+
+// Whether the level is on the person's screen: drawn for a moment already. A level runs before its player's own
+// screen has finished loading it (on a busy computer by seconds), and an attempt set up in that gap, with its
+// models, texts and ghosts, crashed the graphics driver (in sp_a1_intro3, on Vulkan). Without the plugin's own
+// drawing, or with the game not drawing at all (minimised), a count of ticks stands in.
+bool LevelOnScreen() {
+	constexpr int kViews = 40, kTicksInstead = 600;
+	if (g.ticksSinceLoad >= kTicksInstead) return true;
+	return gfx::WorldReady() ? gfx::LevelViewsDrawn() - g.viewsAtLoad >= kViews : g.ticksSinceLoad >= 90;
 }
 
 // prac_auto: once the route's map is running and everyone has spawned, start by itself (the launcher uses this).
@@ -797,9 +855,11 @@ void TickAutoStart() {
 		g.waitTicks = 0;
 		return;
 	}
-	// (in co-op as soon as the level's clock allows: later, the attempt could no longer join it)
-	int clock = g.route.coop ? LevelClock() : kNoClock;
+	// (in co-op as soon as the level's clock allows: later, the attempt could no longer join it; a whole run's
+	// level the same, so that its time counts from its load)
+	int clock = g.route.coop || FullGameActive() ? LevelClock() : kNoClock;
 	if (clock == kNoClock ? ++g.waitTicks < 90 : (++g.waitTicks < 8 || clock < FirstCommonTick(g.route))) return;
+	if (!LevelOnScreen()) return;
 	int part = g.autoPart;
 	float seconds = g.autoSeconds;
 	g.autoPart = -1;
@@ -867,6 +927,9 @@ void OnLevelInit(const char *mapName) {
 	RestoreSpeed();
 	// (a demo still to start again after a save state: SAR's own start on a level load comes first)
 	if (g.demoToRestart) g.demoRestartIn = std::max(g.demoRestartIn, 120);
+	g.viewsAtLoad = gfx::LevelViewsDrawn();
+	g.ticksSinceLoad = 0;
+	FullGameOnLevelInit(mapName);  // (a whole run: this level's demos become the route)
 	if (g.hasRoute) g.worldReached = g.route.firstTick - 1;
 	// The restart we asked for, or the same level coming back by itself in the middle of an attempt (the player
 	// died, or the level restarted itself): the attempt starts again as soon as everyone is in.
@@ -877,7 +940,12 @@ void OnLevelInit(const char *mapName) {
 	// A level loaded to practice in comes up in the route's mode straight away. (The game picks the mode when the
 	// players spawn, which is still to come; the session a "map" command makes has just put Challenge Mode off.)
 	if (sameMap && g.autoPart >= 0) engine::Execute("sv_bonus_challenge %d", ChallengeMode() ? 1 : 0);
-	if (sameMap && (g.mode == Mode::Reloading || (g.resumeAfterLoad && soon))) {
+	if (sameMap && FullGameResumes()) {
+		// (a whole run: a save loaded or a death in the middle of a level. The attempt goes on: ResumeAttempt)
+		g.mode = Mode::WaitForPlayers;
+		g.reloadAskedAt = std::chrono::steady_clock::now();
+		g.waitTicks = 0;
+	} else if (sameMap && (g.mode == Mode::Reloading || (g.resumeAfterLoad && soon))) {
 		if (g.resumeAfterLoad) engine::Print("The level restarted during the attempt: starting it again.\n");
 		g.mode = Mode::WaitForPlayers;
 		g.reloadAskedAt = std::chrono::steady_clock::now();
@@ -895,6 +963,7 @@ void OnLevelShutdown() {
 	// death: the attempt waits for the level to come back. Alive, the person left for the menu (or another
 	// map) themselves, and the attempt is over. (The game calls this more than once for one level change: what
 	// the first call found stands.)
+	FullGameOnLevelShutdown();
 	bool active = g.mode == Mode::CatchUp || g.mode == Mode::LeadIn || g.mode == Mode::Run || g.mode == Mode::Watch;
 	if (active && g.humanDead) {
 		g.resumeAfterLoad = true;
@@ -1027,6 +1096,7 @@ void OnFrame(bool simulating) {
 		return;
 	}
 	OnRunningFrame();
+	g.ticksSinceLoad++;
 	KeepCheatsOn();
 	NoteDeaths();
 	DropSnapshotAtFlags();
