@@ -127,6 +127,33 @@ void CmdGoto(const sdk::CCommand &args) {
 	Start(TickAtSeconds(static_cast<float>(atof(args.Arg(1)))), watch);
 }
 
+// Where a retry or a nudge starts from: the attempt there was; before the first one, the start that is waiting
+// for the level (prac_auto, the menu's START on a level still to load), else the run's first part. (A retry key
+// pressed as the level came up, before the waiting start had its turn, began the attempt at the run's start
+// instead of the moment chosen in the menu.)
+struct StartPoint {
+	int handover;
+	bool watch;
+	bool waiting;  // it is the start that waits for the level
+};
+
+StartPoint RetryPoint() {
+	if (g.autoPart >= 0 && MapMatches()) {
+		int part = std::clamp(g.autoPart, 0, static_cast<int>(g.route.segments.size()) - 1);
+		return {g.autoSeconds >= 0 ? TickAtSeconds(g.autoSeconds) : g.route.segments[part].startTick, g.autoWatch, true};
+	}
+	return {g.attempts ? g.handover : g.route.segments[0].startTick, g.watch, false};
+}
+
+// Starts from there; a waiting start that got going this way no longer waits.
+void StartFrom(const StartPoint &point, int handover) {
+	Start(handover, point.watch);
+	if (point.waiting && g.mode != Mode::Idle) {
+		g.autoPart = -1;
+		g.autoSeconds = -1;
+	}
+}
+
 // The same attempt, taking over a little later (or earlier) in the run: for a pair of binds that move the
 // handover while practicing
 void CmdNudge(const sdk::CCommand &args) {
@@ -139,14 +166,15 @@ void CmdNudge(const sdk::CCommand &args) {
 		return;
 	}
 	if (BusyRestoring()) return;
-	int from = g.attempts ? g.handover : g.route.segments[0].startTick;
+	StartPoint point = RetryPoint();
 	g.replaying = false;
-	Start(from + static_cast<int>(std::lround(atof(args.Arg(1)) / g.route.tickInterval)), g.watch);
+	StartFrom(point, point.handover + static_cast<int>(std::lround(atof(args.Arg(1)) / g.route.tickInterval)));
 }
 
 void CmdRetry(const sdk::CCommand &) {
-	if (g.hasRoute) Start(g.attempts ? g.handover : g.route.segments[0].startTick, g.watch);
-	else engine::Warn(kNoRoute);
+	if (!g.hasRoute) return engine::Warn(kNoRoute);
+	StartPoint point = RetryPoint();
+	StartFrom(point, point.handover);
 }
 
 void CmdNext(const sdk::CCommand &) {
