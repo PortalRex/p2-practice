@@ -331,6 +331,7 @@ SaveEvent TickSaveState();
 
 // trainer_drive.cpp
 void SetPortals(const Route &route, int tick);
+void DebugPlacePortal(int actor, bool portal2, const Vec3 &pos, const Vec3 &ang);
 void DropCarried(const Slot &slot);
 void ReleaseUseKeys();
 void SetDuckKey(bool down);

@@ -24,6 +24,51 @@ int LivePortal(const route::PortalChange &change, const std::vector<int> &player
 	return portal > 0 ? portal : 0;
 }
 
+// A portal's face: its middle and the two directions across it
+struct PortalFace {
+	Vec3 middle, forward, right, up;
+};
+
+PortalFace FaceOf(const Vec3 &pos, const Vec3 &angles) {
+	const float kToRadians = 3.14159265f / 180;
+	float sp = std::sin(angles.x * kToRadians), cp = std::cos(angles.x * kToRadians);
+	float sy = std::sin(angles.y * kToRadians), cy = std::cos(angles.y * kToRadians);
+	float sr = std::sin(angles.z * kToRadians), cr = std::cos(angles.z * kToRadians);
+	return {pos, {cp * cy, cp * sy, -sp}, {-sr * sp * cy + cr * sy, -sr * sp * sy - cr * cy, -sr * cp}, {cr * sp * cy + sr * sy, cr * sp * sy - sr * cy, cr * cp}};
+}
+
+inline float Dot(const Vec3 &a, const Vec3 &b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+// Whether two portals on the same surface lie over each other (two rectangles, each turned its own way)
+bool PortalsOverlap(const PortalFace &a, const PortalFace &b) {
+	constexpr float kHalfWidth = 32, kHalfHeight = 54;
+	constexpr float kSameFace = 0.95f, kSameSurface = 8;
+	Vec3 apart = Sub(b.middle, a.middle);
+	if (Dot(a.forward, b.forward) < kSameFace || std::fabs(Dot(apart, a.forward)) > kSameSurface) return false;
+	for (const Vec3 &axis : {a.right, a.up, b.right, b.up}) {
+		float reachA = kHalfWidth * std::fabs(Dot(a.right, axis)) + kHalfHeight * std::fabs(Dot(a.up, axis));
+		float reachB = kHalfWidth * std::fabs(Dot(b.right, axis)) + kHalfHeight * std::fabs(Dot(b.up, axis));
+		if (std::fabs(Dot(apart, axis)) >= reachA + reachB) return false;
+	}
+	return true;
+}
+
+// A shot that lands on the partner's portal closes it and takes its place: the game does that for a player's
+// shot, not for a portal put somewhere. So where the trainer puts a robot's portal onto a portal of the other
+// player, it closes that one first. (Left open under the bot's portal, the person's own portal pushed their next
+// shot there aside: they could not take the spot back as the run's player did.)
+void FizzlePortalsUnder(const std::vector<int> &players, int owner, const Vec3 &pos, const Vec3 &angles) {
+	PortalFace placed = FaceOf(pos, angles);
+	for (int player : players) {
+		int pair[2];
+		if (!player || player == owner || !engine::GetPlayerPortals(player, pair[0], pair[1])) continue;
+		for (int portal : pair) {
+			Vec3 at, lies;
+			if (portal > 0 && engine::GetOpenPortal(portal, at, lies) && PortalsOverlap(placed, FaceOf(at, lies))) engine::Script("::PP.PortalFizzle(%d)", portal);
+		}
+	}
+}
+
 // `open`: the portal is open already (its previous change in the run opened it), so it is only moved.
 // `at`: the run's tick the level is at. A portal on a moving panel goes where the run had it at that tick; the
 // game then fastens it to the panel behind it, as it does for a shot.
@@ -34,6 +79,10 @@ void ApplyPortalChange(const Route &route, const route::PortalChange &placed, in
 	int team = change.actor >= 0 ? route.actors[change.actor].team : 0;
 	if (int portal = LivePortal(change, players)) {
 		// the player's own portal: moved as if they had shot it there, so their next shot pairs with it
+		// (and theirs for the game as well: a portal nobody has shot yet counts as the own portal of whoever shoots
+		// next to it, and the person's shot onto the bot partner's portal was pushed aside instead of taking its place)
+		engine::SetPortalShooter(portal, players[change.actor]);
+		if (change.active) FizzlePortalsUnder(players, players[change.actor], change.pos, change.ang);
 		if (change.active)
 			engine::Script("::PP.PortalMove(%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d)", portal, change.pos.x, change.pos.y, change.pos.z, change.ang.x,
 			               change.ang.y, change.ang.z, team, open ? 1 : 0);
@@ -61,6 +110,18 @@ void ApplyPortalChange(const Route &route, const route::PortalChange &placed, in
 			engine::Script("::PP.ClosePortalAt(%.1f,%.1f,%.1f)", it->pos.x, it->pos.y, it->pos.z);
 			break;
 		}
+}
+
+// Development ("prac_debug portal"): a portal of that robot put somewhere, the way a shot of the run's is
+void DebugPlacePortal(int actor, bool portal2, const Vec3 &pos, const Vec3 &ang) {
+	if (!g.hasRoute || actor < 0 || actor >= static_cast<int>(g.route.actors.size())) return;
+	route::PortalChange change;
+	change.actor = actor;
+	change.portal2 = portal2;
+	change.active = true;
+	change.pos = pos;
+	change.ang = ang;
+	ApplyPortalChange(g.route, change, 0);
 }
 
 // Opens the portals the run had open at `tick` and closes the others the trainer is responsible for: the

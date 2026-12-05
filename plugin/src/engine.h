@@ -128,6 +128,11 @@ bool SetEyeHeight(int entIndex, float height);
 // The entity indices of the two portals a player's portal gun shoots (-1 where it has none). False when the
 // player holds no portal gun.
 bool GetPlayerPortals(int playerEntIndex, int &primary, int &secondary);
+// Marks a portal as shot by that player, as the gun does at a shot: the game tells a player's own portals from
+// the partner's by it (a shot next to one's own portal is pushed aside, one onto the partner's takes its place).
+void SetPortalShooter(int portalEntIndex, int playerEntIndex);
+// Where a portal is and how it lies; false when it is closed (or no portal)
+bool GetOpenPortal(int portalEntIndex, Vec3 &pos, Vec3 &angles);
 
 // ---- the use key ----
 // What the game last did with a player's use key, read from the player (fields of its save description, found

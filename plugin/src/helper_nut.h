@@ -535,6 +535,12 @@ R"nut(
 	EntFireByHandle(portal, "NewLocation", where, 0, null, null)
 }
 
+// Closed the way a shot onto it closes it, with the game's own fizzle
+::PP.PortalFizzle <- function(index) {
+	local portal = Portal(index)
+	if (portal != null) EntFireByHandle(portal, "Fizzle", "", 0, null, null)
+}
+
 ::PP.PortalClose <- function(index) {
 	local portal = Portal(index)
 	if (portal != null) EntFireByHandle(portal, "SetActivatedState", "0", 0, null, null)

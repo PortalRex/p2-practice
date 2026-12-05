@@ -436,6 +436,11 @@ void CmdDebug(const sdk::CCommand &args) {
 		use::PrintProbe(static_cast<float>(atof(args.Arg(2))), static_cast<float>(atof(args.Arg(3))), static_cast<float>(atof(args.Arg(4))));
 		return;
 	}
+	if (args.ArgC() >= 10 && !strcmp(args.Arg(1), "portal")) {  // <robot 0|1> <portal2 0|1> <x y z> <pitch yaw roll>
+		auto number = [&](int i) { return static_cast<float>(atof(args.Arg(i))); };
+		DebugPlacePortal(atoi(args.Arg(2)), atoi(args.Arg(3)) != 0, {number(4), number(5), number(6)}, {number(7), number(8), number(9)});
+		return;
+	}
 	if (args.ArgC() >= 2 && !strcmp(args.Arg(1), "use")) {
 		use::PrintState();
 		return;

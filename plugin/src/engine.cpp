@@ -836,6 +836,41 @@ bool GetPlayerPortals(int playerEntIndex, int &primary, int &secondary) {
 	return primary > 0 || secondary > 0;
 }
 
+bool GetOpenPortal(int portalEntIndex, Vec3 &pos, Vec3 &angles) {
+	constexpr int kGetServerClass = 1;  // IServerNetworkable
+	static sdk::ServerClass *portalClass = g_serverGame ? FindServerClass(g_serverGame, "CProp_Portal") : nullptr;
+	static int active = portalClass ? FindPropOffset(portalClass->table, "m_bActivated") : -1;
+	static int origin = portalClass ? FindPropOffset(portalClass->table, "m_vecOrigin") : -1;
+	static int rotation = portalClass ? FindPropOffset(portalClass->table, "m_angRotation") : -1;
+	if (active < 0 || origin < 0 || rotation < 0 || !g_globals || !g_globals->edicts) return false;
+	if (portalEntIndex <= g_globals->maxClients || portalEntIndex >= kMaxEdicts || portalEntIndex >= g_globals->maxEntities) return false;
+	const sdk::Edict &edict = g_globals->edicts[portalEntIndex];
+	if (!edict.InUse() || !edict.networkable || CallVirtual<sdk::ServerClass *>(edict.networkable, kGetServerClass) != portalClass) return false;
+	const char *portal = static_cast<const char *>(edict.unknown);
+	if (!portal[active]) return false;
+	memcpy(&pos, portal + origin, sizeof(Vec3));
+	memcpy(&angles, portal + rotation, sizeof(Vec3));
+	return true;
+}
+
+void SetPortalShooter(int portalEntIndex, int playerEntIndex) {
+	constexpr int kGetServerClass = 1;  // IServerNetworkable
+	constexpr int kGetRefEHandle = 2;   // IHandleEntity
+	static sdk::ServerClass *portalClass = g_serverGame ? FindServerClass(g_serverGame, "CProp_Portal") : nullptr;
+	static int shotBy = portalClass ? FindPropOffset(portalClass->table, "m_hFiredByPlayer") : -1;
+	if (shotBy < 0 || !g_globals || !g_globals->edicts || playerEntIndex < 1 || playerEntIndex > g_globals->maxClients) return;
+	if (portalEntIndex <= g_globals->maxClients || portalEntIndex >= kMaxEdicts || portalEntIndex >= g_globals->maxEntities) return;
+	sdk::Edict &portal = g_globals->edicts[portalEntIndex];
+	const sdk::Edict &player = g_globals->edicts[playerEntIndex];
+	if (!portal.InUse() || !portal.networkable || !player.InUse() || !player.unknown) return;
+	if (CallVirtual<sdk::ServerClass *>(portal.networkable, kGetServerClass) != portalClass) return;
+	const unsigned *handle = CallVirtual<const unsigned *>(player.unknown, kGetRefEHandle);
+	char *field = static_cast<char *>(portal.unknown) + shotBy;
+	if (!handle || !memcmp(field, handle, sizeof(*handle))) return;
+	memcpy(field, handle, sizeof(*handle));
+	portal.stateFlags |= kEdictChanged | kEdictFullyChanged;
+}
+
 bool SetPoseParameters(int entIndex, const float values[kPoseParameters]) {
 	constexpr int kGetServerClass = 1;  // IServerNetworkable
 	if (!g_globals || !g_globals->edicts || g_poseParameterOffset < 0) return false;
@@ -924,6 +959,21 @@ void PrintRawState() {
 		int primary, secondary;
 		bool found = GetPlayerPortals(i, primary, secondary);
 		Print("player %d portals: %s, entities %d and %d\n", i, found ? "found" : "none", primary, secondary);
+	}
+	// every portal: open or not, which of its pair, its pair's number, and who shot it
+	if (sdk::ServerClass *portalClass = g_serverGame ? FindServerClass(g_serverGame, "CProp_Portal") : nullptr; portalClass && g_globals && g_globals->edicts) {
+		constexpr int kGetServerClass = 1;  // IServerNetworkable
+		int active = FindPropOffset(portalClass->table, "m_bActivated"), second = FindPropOffset(portalClass->table, "m_bIsPortal2");
+		int pair = FindPropOffset(portalClass->table, "m_iLinkageGroupID"), shotBy = FindPropOffset(portalClass->table, "m_hFiredByPlayer");
+		for (int i = MaxClients() + 1; i < kMaxEdicts && i < g_globals->maxEntities; i++) {
+			const sdk::Edict &edict = g_globals->edicts[i];
+			if (!edict.InUse() || !edict.networkable || CallVirtual<sdk::ServerClass *>(edict.networkable, kGetServerClass) != portalClass) continue;
+			const char *portal = static_cast<const char *>(edict.unknown);
+			int shooter = 0;
+			EntityFromHandle(portal, shotBy, &shooter);
+			Print("portal %d: %s, portal2 %d, pair %d, shot by %d\n", i, active >= 0 && portal[active] ? "open" : "closed", second >= 0 ? portal[second] : -1,
+			      pair >= 0 ? static_cast<unsigned char>(portal[pair]) : -1, shooter);
+		}
 	}
 	if (g_serverGame) {
 		sdk::ServerClass *cls = FindServerClass(g_serverGame, "CPortal_Player");
