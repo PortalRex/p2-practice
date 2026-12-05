@@ -139,12 +139,66 @@ void DropSnapshotAtFlags() {
 	engine::Print("At the flags: the save state is dropped so the demo can be closed (the next attempt restarts the level).\n");
 }
 
+// The person as Orange beside the bot, and SAR's times at the flags (its speedrun splits, the "mtriggers", and the
+// demo it stops and names at the finish).
+//
+// The game marks the flags as touched per robot: blue's mark, orange's mark, and the level ends when both are set.
+// SAR reads the same two marks per player of this computer, the first for the host and the second for the
+// split-screen player, since the host is always Blue. Here the host is Orange. So the bot's touch (Blue) set the mark
+// SAR takes for the host's, and SAR ignored the person's own touch: no split for it and no end of its run (or, with
+// the person first, the bot's touch was ignored the same way).
+//
+// So the marks don't stay: after the first touch they are cleared, and the trainer remembers who it was. SAR then
+// sees the other player's touch as what it is, that player's first. That touch doesn't end the level any more (the
+// game finds one mark only), so the trainer ends it: the first player touches the flags once more with the marks
+// as SAR expects them of a last touch (SAR ends its run there), and again with both set, which SAR ignores and
+// the game takes for the finish. True when that happened in this call.
+bool KeepFlagsForSar() {
+	if (!g.flagsUp || !g.route.coop) return false;
+	engine::FlagsState flags;
+	engine::PlayerState host, other;
+	if (!engine::GetFlags(flags) || !engine::GetPlayer(1, host) || host.team != engine::kTeamOrange) return false;
+	int bot = 0;
+	for (int i = 2; i <= engine::MaxClients() && !bot; i++)
+		if (engine::GetPlayer(i, other) && other.bot && other.team == engine::kTeamBlue) bot = i;
+	if (!bot || flags.blue == flags.orange) return false;  // (no touch since the last look; or both in one tick: the game's finish)
+	int toucher = flags.orange ? 1 : bot;
+	if (!g.flagsFirstToucher || g.flagsFirstToucher == toucher) {
+		g.flagsFirstToucher = toucher;
+		engine::SetFlagsTouched(false, false);
+		return false;
+	}
+	// The second player is there. For SAR the first one's mark is the other robot's: clear, with its partner's set.
+	// (SAR takes the time of its run's end from the host's Challenge Mode clock, and reads it a tick on: the clock is
+	// put a tick before the second touch, and the end comes out on that touch's own tick. Measured: Behind the
+	// Scenes, the person's split at the flags and SAR's end 16.583 both, the trainer's time 16.58.)
+	int first = g.flagsFirstToucher;
+	g.flagsFirstToucher = 0;
+	if (g.mode == Mode::Run) engine::SetChallengeSeconds(1, std::max(0, FlagsTick() - 1 - g.route.timerStart) * g.route.tickInterval);
+	engine::SetFlagsTouched(first == bot, first == 1);
+	engine::TouchFlags(first);
+	engine::SetFlagsTouched(true, true);
+	engine::TouchFlags(first);
+	return true;
+}
+
+// Practice over with one player at the flags: they get that player's mark back, and the game ends the level by
+// itself again when the other one arrives
+void GiveBackFlagsTouch() {
+	engine::FlagsState flags;
+	if (g.flagsFirstToucher && engine::GetFlags(flags) && !flags.blue && !flags.orange)
+		engine::SetFlagsTouched(g.flagsFirstToucher != 1, g.flagsFirstToucher == 1);
+	g.flagsFirstToucher = 0;
+}
+
 // In Challenge Mode the level's finish is its flags: the game puts an end node at the exit, ends the timer when
 // a player touches it (in co-op, when both have), and removes it. With cheats on the game shows no time, so
 // the attempt's own is shown instead: what the flags would have said. The node is watched for its removal (the
 // touch was in the tick just simulated); a finish takes the flags away for good, so the next attempt reloads.
 bool WatchFlags() {
-	if (!g.flagsUp || engine::EntityExists(kEndNode)) return false;
+	// (the flags the trainer has just had touched for the finish are still there until the frame is over)
+	bool finished = KeepFlagsForSar();
+	if (!g.flagsUp || (!finished && engine::EntityExists(kEndNode))) return false;
 	DropSnapshotAtFlags();
 	g.flagsUp = false;
 	g.flagsGone = true;

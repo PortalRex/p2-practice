@@ -364,6 +364,7 @@ bool BusyRestoring() {
 }
 
 void Stop(bool announce) {
+	GiveBackFlagsTouch();
 	ReleaseUseKeys();
 	SetDuckKey(false);
 	bool wasActive = g.mode != Mode::Idle;
@@ -441,6 +442,7 @@ void Approach() {
 	CreateGhosts();
 	MakeCatapult();
 	g.flagsUp = ChallengeMode() && engine::EntityExists(kEndNode);
+	g.flagsFirstToucher = 0;
 	for (const Slot &slot : g.slots)
 		if (ShowsHud(slot)) SetupHud(slot.entIndex);
 
@@ -507,6 +509,7 @@ void ResumeAttempt() {
 	RegisterGhostModels();
 	CreateGhosts();
 	g.flagsUp = false;
+	g.flagsFirstToucher = 0;
 	for (const Slot &slot : g.slots)
 		if (ShowsHud(slot)) SetupHud(slot.entIndex);
 	g.mode = Mode::Run;
@@ -660,10 +663,12 @@ void TickCatchUp() {
 
 // The game's own Challenge Mode clock (bottom right) counts from the level's start, which includes the time
 // before the run's start, waiting for the players, catching up and every retry. It is set to the trainer's
-// clock instead, tick by tick, until the person's flags stop it.
+// clock instead, tick by tick, until the person's flags stop it. (An attempt's clock runs on past the run's time:
+// it stopped there, and SAR, which takes the times of its splits at the flags from this clock, gave every finish
+// slower than the run the run's own time.)
 void SyncChallengeClock() {
-	int tick = g.mode == Mode::Run ? LiveTick() : std::max(g.cursor, g.route.timerStart);
-	float seconds = std::max(0, std::min(tick, g.route.timerEnd) - g.route.timerStart) * g.route.tickInterval;
+	int tick = g.mode == Mode::Run ? LiveTick() : std::min(std::max(g.cursor, g.route.timerStart), g.route.timerEnd);
+	float seconds = std::max(0, tick - g.route.timerStart) * g.route.tickInterval;
 	for (const Slot &slot : g.slots)
 		if (slot.entIndex && !slot.finished) engine::SetChallengeSeconds(slot.entIndex, seconds);
 }
@@ -914,6 +919,7 @@ void OnLevelInit(const char *mapName) {
 	g.ranSinceLoad = false;
 	g.catapultMade = false;
 	g.flagsUp = false;
+	g.flagsFirstToucher = 0;
 	g.flagsGone = false;
 	engine::DropHeldClientCommands();  // (for the level that is gone)
 	g.boardHeldFrames = 0;
@@ -1055,6 +1061,7 @@ void OnFrame(bool simulating) {
 		if (g.save.toBase ? g.save.baseStartScreenOpen : g.save.startScreenOpen) g.startScreenClosed = false;
 		g.pausedFrames = 0;
 		g.flagsUp = ChallengeMode() && engine::EntityExists(kEndNode);
+		g.flagsFirstToucher = 0;
 		g.flagsGone = false;
 		g.dimmed = false;
 		// (the save state is from the lead-in's first moments, with the sound still fading in after a catch-up: the

@@ -83,6 +83,18 @@ bool GetPlayer(int entIndex, PlayerState &out);
 // Whether the level holds an entity of this class (the map's class name, as "challenge_mode_end_node")
 bool EntityExists(const char *className);
 
+// The Challenge Mode flags of a co-op level: which robots have touched them (the level ends when both have), and
+// which of its looks the flags' model wears (the game picks it from the two at every touch).
+struct FlagsState {
+	bool blue = false, orange = false;
+	int skin = 0;
+};
+// False when the level has no flags, or they aren't laid out as expected
+bool GetFlags(FlagsState &out);
+void SetFlagsTouched(bool blue, bool orange);
+// The flags touched by that player, as if they had just walked into them
+void TouchFlags(int playerEntIndex);
+
 // Puts a time (in hundredths of a second; -1 for none) and a portal count on the game's Challenge Mode finish
 // board, which otherwise shows "-" for a run it didn't record. False when the game offers no way.
 bool SendScoreboard(int portals, int hundredths);

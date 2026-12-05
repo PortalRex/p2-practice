@@ -724,6 +724,56 @@ bool EntityExists(const char *className) {
 	return false;
 }
 
+// The flags' entity (challenge_mode_end_node), and inside it: the two "touched" marks, blue's first, followed by
+// the mark of Bridge the Gap's decoy flags. Null when the level has none.
+constexpr int kFlagsTouched = 0x4B0;
+constexpr int kFlagsStartTouch = 102;  // CBaseEntity::StartTouch
+
+static char *FlagsEntity(int *skinOffset = nullptr) {
+	constexpr int kGetServerClass = 1;  // IServerNetworkable
+	if (!g_globals || !g_globals->edicts) return nullptr;
+	for (int i = g_globals->maxClients + 1; i < g_globals->maxEntities && i < kMaxEdicts; i++) {
+		const sdk::Edict &edict = g_globals->edicts[i];
+		if (!edict.InUse() || !edict.networkable || !edict.unknown) continue;
+		const char *name = CallVirtual<const char *>(edict.networkable, kGetClassName);
+		if (!name || strcmp(name, "challenge_mode_end_node")) continue;
+		char *entity = static_cast<char *>(edict.unknown);
+		if (entity[kFlagsTouched + 2]) continue;  // (the decoy)
+		if (skinOffset) {
+			sdk::ServerClass *cls = CallVirtual<sdk::ServerClass *>(edict.networkable, kGetServerClass);
+			*skinOffset = cls ? FindPropOffset(cls->table, "m_nSkin") : -1;
+		}
+		return entity;
+	}
+	return nullptr;
+}
+
+bool GetFlags(FlagsState &out) {
+	int skinOffset = -1;
+	const char *flags = FlagsEntity(&skinOffset);
+	if (!flags || skinOffset < 0) return false;
+	unsigned char blue = flags[kFlagsTouched], orange = flags[kFlagsTouched + 1];
+	if (blue > 1 || orange > 1) return false;
+	out.blue = blue != 0;
+	out.orange = orange != 0;
+	memcpy(&out.skin, flags + skinOffset, sizeof(out.skin));
+	return true;
+}
+
+void SetFlagsTouched(bool blue, bool orange) {
+	char *flags = FlagsEntity();
+	if (!flags) return;
+	flags[kFlagsTouched] = blue ? 1 : 0;
+	flags[kFlagsTouched + 1] = orange ? 1 : 0;
+}
+
+void TouchFlags(int playerEntIndex) {
+	char *flags = FlagsEntity();
+	if (!flags || playerEntIndex < 1 || playerEntIndex > g_globals->maxClients) return;
+	const sdk::Edict &player = g_globals->edicts[playerEntIndex];
+	if (player.InUse() && player.unknown) CallVirtual<void, void *>(flags, kFlagsStartTouch, player.unknown);
+}
+
 void SetGodMode(int entIndex, bool on) {
 	constexpr int kFlagGodMode = 1 << 14;  // FL_GODMODE in Portal 2 (checked against what "god" toggles)
 	if (!g_globals || !g_globals->edicts || entIndex < 1 || entIndex > g_globals->maxClients) return;

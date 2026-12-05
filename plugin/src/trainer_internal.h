@@ -161,6 +161,7 @@ struct Session {
 	bool catapultMade = false;       // this level has the trainer's catapult (see MakeCatapult)
 	bool flagsUp = false;            // the Challenge Mode finish flags stood when the attempt began (see WatchFlags)
 	bool flagsGone = false;          // a finish took them: the next attempt needs a fresh level
+	int flagsFirstToucher = 0;       // the player who has touched the flags, the other one not yet (see KeepFlagsForSar)
 	bool dimmed = false;             // the screen is black for a catch-up (::PP.Dim)
 	bool quiet = false;              // the game's sound is faded out for a catch-up (Quiet)
 	int doneTicks = 0;
@@ -364,6 +365,7 @@ void TrackPlayers();
 void Finish(bool atFlags);
 void DropSnapshotAtFlags();
 bool WatchFlags();
+void GiveBackFlagsTouch();
 void NoteReplayAtFlags();
 void FinishAtFlags();
 void TellBoard();
