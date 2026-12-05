@@ -893,6 +893,7 @@ void Init() {
 	for (const Command &command : kCommands)
 		if (!engine::RegisterCommand(command.name, command.callback, command.help)) engine::Warn("Couldn't register %s.\n", command.name);
 	engine::RegisterCommand("prac_ghost_entity", CmdGhostEntity, "(used by P2 Practice's own script)", true);
+	engine::RegisterCommand("prac_ping_spot", CmdPingSpot, "(used by P2 Practice's own script)", true);
 	WriteHelperScript();
 	engine::HoldClientCommands(HoldBoard);
 }

@@ -110,6 +110,16 @@ struct PortalChange {
 	Vec3 PosAt(int at) const;
 };
 
+// A player of the run waving (or any other gesture), or pointing something out with the ping tool. Levels wait
+// for these: Calibration goes on once both robots have waved, and once each has pointed at what it is shown.
+struct Sign {
+	int tick = 0;
+	int actor = -1;
+	bool ping = false;
+	bool aimed = false;  // a ping whose place isn't known: it went where the player looked
+	Vec3 spot;           // of any other ping: the place pointed at
+};
+
 enum class EventKind { Start, Portal, Teleport, Door, Finish };
 
 struct Event {
@@ -140,6 +150,7 @@ struct Route {
 	int recordHundredths = 0;           // the run's time as its board shows it, when known (0: not known)
 	std::vector<Actor> actors;          // one in single player; co-op: blue first, then orange
 	std::vector<PortalChange> portals;  // in tick order
+	std::vector<Sign> signs;            // in tick order
 	std::vector<Mover> movers;          // objects the run moved, with their recorded paths
 	std::vector<UseEvent> uses;         // in tick order
 	std::vector<ButtonGlitch> buttonGlitches;  // in tick order

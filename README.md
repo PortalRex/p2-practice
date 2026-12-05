@@ -361,6 +361,13 @@ Co-op works the same, alone with the bot or with a real partner (you host the fi
 follows). A folder with one player's demos is enough; with both players' demos in it, each level uses both. The
 hub between courses counts as a level too.
 
+The bot waves and pings when the run's partner did, so levels that wait for both robots to do so (Calibration)
+go on. Its wave is always the plain one, whichever gesture the run's partner made.
+
+The hub opens the courses your own co-op progress has unlocked, not the run's: the plugin doesn't touch your
+saved progress. To have the hub as a fresh run has it, set your progress yourself before `prac_run`
+(`mp_mark_all_maps_incomplete`, and `mp_mark_course_complete <n>` for the courses before your starting level).
+
 Not there yet:
 
 - It has a console command only: no page in the menu or the launcher.
@@ -609,6 +616,14 @@ Where the changes are, under `third_party/chocolateloading/`:
   be, it is put right beside you instead, and it returns to its path once you are clear. It stays solid, like a
   real partner: you can stand on it, bump into it and be stopped by it in the air. While it gives way it is off
   the run's path, so standing where it has to press a button keeps it off that button.
+- **The partner's portals.** They are placed when and where the run's partner placed them, and count as the
+  bot's own: shoot onto one to replace it, as with a real partner (a shot beside it is bumped aside), and a bot's
+  portal placed over yours closes yours. A shot that finds no surface at the run's moment, because a panel isn't
+  there yet in your attempt, is repeated for up to three seconds until the portal is open.
+- **SAR's splits as Orange.** SAR counts the players by seat, not by colour, and you are always the first seat: in
+  a category's rules your own triggers are the "Blue" ones (`player=0`) and the bot's the "Orange" ones, whichever
+  robot you play. The flags split and the end come at your own touch of the flags either way, with the time of
+  your attempt.
 - **Co-op clock.** The level waits for both players before it starts, so there is no level clock to join: the
   run's clock starts when both robots stand in the level.
 - **The finish** is the level's own Challenge Mode flags. Touching them (both robots, in co-op) ends the attempt

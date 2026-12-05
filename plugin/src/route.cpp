@@ -855,6 +855,26 @@ bool Build(const Demo &primary, const Demo *secondary, Route &out, std::string &
 			lastAng = k.angles;
 		}
 	}
+	// Gestures and pings. Every game is told while a player makes a gesture, and for a second after a ping
+	// (m_nPlayerCond). Where a ping went is told only to the other players' games: the recording player's own
+	// pings come with their place from the partner's demo, and without one they are known to have gone where
+	// that player looked.
+	for (size_t a = 0; a < route.actors.size(); a++) {
+		const int entIndex = route.actors[a].entIndex;
+		const Demo *witness = entIndex != primary.recorderEntIndex ? &primary : secondary;
+		const int witnessOffset = witness == secondary ? secondaryOffset : 0;
+		if (witness)
+			for (const p2demo::PlayerPing &ping : witness->pings)
+				if (ping.entIndex == entIndex) route.signs.push_back({ping.tick + witnessOffset, static_cast<int>(a), true, false, ping.spot});
+		const p2demo::PlayerTrack *track = FindTrack(primary, entIndex);
+		int before = 0;
+		for (size_t k = 0; track && k < track->keys.size(); before = track->keys[k++].cond) {
+			const int began = track->keys[k].cond & ~before;
+			if (began & 1) route.signs.push_back({track->keys[k].tick, static_cast<int>(a), false, false, Vec3{}});
+			if ((began & 2) && !witness) route.signs.push_back({track->keys[k].tick, static_cast<int>(a), true, true, Vec3{}});
+		}
+	}
+	std::stable_sort(route.signs.begin(), route.signs.end(), [](const Sign &a, const Sign &b) { return a.tick < b.tick; });
 	// A portal belongs to whoever shot it at any point of the run
 	for (PortalChange &change : route.portals)
 		if (change.actor < 0)

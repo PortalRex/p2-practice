@@ -120,6 +120,7 @@ struct PlayerKey {
 	float eyePitch = 0, eyeYaw = 0;
 	float viewOffsetZ = 0;  // eye height above the origin (lower while ducked)
 	int flags = 0;          // m_fFlags
+	int cond = 0;           // m_nPlayerCond: bit 0 while the player makes a gesture, bit 1 for a second after a ping
 	bool hasVelocity = false;  // only the recording player's own velocity is sent
 	Vec3 velocity;
 	int team = 0;           // 2 = orange (P-body), 3 = blue (ATLAS); 0 in single player
@@ -187,6 +188,14 @@ struct PortalShot {
 	Vec3 angles;
 };
 
+// A player pointing something out with the ping tool, as the other players' games were told of it (the pinging
+// player's own demo doesn't hold its own pings)
+struct PlayerPing {
+	int tick = 0;
+	int entIndex = 0;  // the player's entity index
+	Vec3 spot;         // the place pointed at
+};
+
 struct Demo {
 	Header header;
 	float intervalPerTick = 1.0f / 60;
@@ -213,6 +222,7 @@ struct Demo {
 	std::vector<PortalTrack> portals;
 	std::vector<MoverTrack> movers;
 	std::vector<PortalShot> portalShots;
+	std::vector<PlayerPing> pings;
 
 	std::vector<std::string> warnings;
 };

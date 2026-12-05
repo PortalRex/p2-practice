@@ -886,12 +886,13 @@ bool GetPlayerPortals(int playerEntIndex, int &primary, int &secondary) {
 	return primary > 0 || secondary > 0;
 }
 
-bool GetOpenPortal(int portalEntIndex, Vec3 &pos, Vec3 &angles) {
+bool GetOpenPortal(int portalEntIndex, Vec3 &pos, Vec3 &angles, bool *fastened) {
 	constexpr int kGetServerClass = 1;  // IServerNetworkable
 	static sdk::ServerClass *portalClass = g_serverGame ? FindServerClass(g_serverGame, "CProp_Portal") : nullptr;
 	static int active = portalClass ? FindPropOffset(portalClass->table, "m_bActivated") : -1;
 	static int origin = portalClass ? FindPropOffset(portalClass->table, "m_vecOrigin") : -1;
 	static int rotation = portalClass ? FindPropOffset(portalClass->table, "m_angRotation") : -1;
+	static int parent = portalClass ? FindPropOffset(portalClass->table, "moveparent") : -1;
 	if (active < 0 || origin < 0 || rotation < 0 || !g_globals || !g_globals->edicts) return false;
 	if (portalEntIndex <= g_globals->maxClients || portalEntIndex >= kMaxEdicts || portalEntIndex >= g_globals->maxEntities) return false;
 	const sdk::Edict &edict = g_globals->edicts[portalEntIndex];
@@ -900,6 +901,7 @@ bool GetOpenPortal(int portalEntIndex, Vec3 &pos, Vec3 &angles) {
 	if (!portal[active]) return false;
 	memcpy(&pos, portal + origin, sizeof(Vec3));
 	memcpy(&angles, portal + rotation, sizeof(Vec3));
+	if (fastened) *fastened = parent >= 0 && EntityFromHandle(portal, parent) != nullptr;
 	return true;
 }
 

@@ -126,6 +126,11 @@ int Samples(const std::vector<std::string> &paths, int from, int to) {
 	for (const auto &portal : route.portals)
 		printf("portal @%d actor %d entity %d second %d %s pos %.1f %.1f %.1f ang %.1f %.1f %.1f\n", portal.tick, portal.actor, portal.portalEnt,
 		       portal.portal2, portal.active ? "open" : "closed", portal.pos.x, portal.pos.y, portal.pos.z, portal.ang.x, portal.ang.y, portal.ang.z);
+	for (const auto &sign : route.signs) {
+		if (sign.ping && sign.aimed) printf("ping @%d actor %d where they looked\n", sign.tick, sign.actor);
+		else if (sign.ping) printf("ping @%d actor %d at %.1f %.1f %.1f\n", sign.tick, sign.actor, sign.spot.x, sign.spot.y, sign.spot.z);
+		else printf("gesture @%d actor %d\n", sign.tick, sign.actor);
+	}
 	for (const auto &mover : route.movers) {
 		if (mover.keys.empty()) {
 			printf("object %d %s: no keys\n", mover.entIndex, mover.className.c_str());

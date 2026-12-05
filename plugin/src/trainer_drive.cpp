@@ -128,8 +128,17 @@ void DebugPlacePortal(int actor, bool portal2, const Vec3 &pos, const Vec3 &ang)
 // players' own pairs and the ones it placed itself. Portals the map placed are left alone.
 int g_portalsPlacedTo = -1;  // the run's portal changes up to this tick are in the level (see PlacePortals)
 
+// Shots of a driven robot's that have yet to land (indices into the driving route's portal changes): see RetryShots
+struct PendingShot {
+	size_t change = 0;
+	int nextTry = 0;
+	int openFor = 0;  // ticks in a row the portal has been seen open where the shot put it
+};
+std::vector<PendingShot> g_pendingShots;
+
 void SetPortals(const Route &route, int tick) {
 	g_portalsPlacedTo = tick;
+	g_pendingShots.clear();
 	std::map<int, const route::PortalChange *> state;  // by demo portal entity
 	for (const auto &change : route.portals)
 		if (change.tick <= tick) state[change.portalEnt] = &change;
@@ -287,10 +296,48 @@ Vec3 ClearOfPeople(int robot, Vec3 pos, bool ducked) {
 	return pos;
 }
 
+// A driven robot waves and points when the run's player did: the level may be waiting for it (Calibration is, for
+// both robots' wave and for what each points at; with the partner standing still there the level never went on).
+// The game hears these as commands from the player, and takes them from the robot at this computer's second seat
+// the same way ("cmd2"). The wave is always the plain one: which gesture it was is not in a demo, and the level
+// asks for any. A ping whose place the demo doesn't have goes where the run's player looked.
+// (a ping the helper script has found the place of: sent with the next tick, since a command that comes from a
+// script may not send a player's)
+std::vector<std::pair<int, Vec3>> g_queuedPings;
+
+void MakeSigns(const Route &driver, int tick) {
+	for (const auto &[seat, spot] : g_queuedPings) engine::Execute("cmd%d signify look -1 0 %.2f %.2f %.2f 0 0 1", seat, spot.x, spot.y, spot.z);
+	g_queuedPings.clear();
+	static int doneTo = INT_MIN;
+	int from = tick > doneTo && tick - doneTo <= 4 ? doneTo : tick - 1;  // (a jump in the run: only this tick's)
+	doneTo = tick;
+	for (const route::Sign &sign : driver.signs) {
+		if (sign.tick <= from || sign.tick > tick) continue;
+		for (size_t i = 0; i < g.slots.size(); i++) {
+			int player = g.slots[i].entIndex;
+			if (!Driven(g.slots[i]) || DriverActor(i) != sign.actor || player < 1 || player > 2) continue;
+			if (!sign.ping) {
+				engine::Execute("cmd%d taunt smallWave", player);
+			} else if (!sign.aimed) {
+				engine::Execute("cmd%d signify look -1 0 %.2f %.2f %.2f 0 0 1", player, sign.spot.x, sign.spot.y, sign.spot.z);
+			} else {
+				const Sample &s = driver.At(sign.actor, sign.tick);
+				constexpr float kRadians = 3.14159265f / 180;
+				float flat = cosf(s.pitch * kRadians);
+				engine::Script("::PP.PingAlong(%d,%.2f,%.2f,%.2f,%.4f,%.4f,%.4f)", player, s.pos.x, s.pos.y, s.pos.z + (s.ducked ? 28.f : 64.f),
+				               flat * cosf(s.yaw * kRadians), flat * sinf(s.yaw * kRadians), -sinf(s.pitch * kRadians));
+			}
+		}
+	}
+}
+
+void QueuePing(int seat, Vec3 spot) { g_queuedPings.push_back({seat, spot}); }
+
 void DriveSlots() {
 	ReleaseUseKeys();
 	const Route &driver = Driver();
 	int tick = DriverTick(g.cursor);
+	MakeSigns(driver, tick);
 	bool duck = false;  // (the duck key of the player at this computer: see SetDuckKey)
 	struct DuckKey {
 		bool &wanted;
@@ -568,9 +615,60 @@ constexpr int kPortalLead = 2;
 int g_portalLead = kPortalLead;  // development: "prac_debug portallead N" overrides it
 int g_followTicks = 0;           // development: "prac_debug follow <ticks>", see FollowTrace
 
+// The run's partner shot a portal at a moment when the level, in the run, was ready for it. Beside a person the
+// level may not be: Infinifling's ceiling panel turns its white side down once Blue stands on the button, and with
+// the person a few ticks later there than the run's Blue, Orange's shot at the ceiling found no surface yet: no
+// portal, and no way on for either of them. A partner shoots again. So a shot of the driven robot's that hasn't
+// left an open portal is repeated every few ticks until it has, for as long as the run kept that portal, three
+// seconds at most. Not once the portal stood (a person who then shoots it away has taken the spot, as from a
+// partner), and not onto a portal of the person's that has come to lie there since.
+void RetryShots(const Route &driver, int tick) {
+	constexpr int kRetryEvery = 4, kGiveUpAfter = 180, kLandedAfter = 10;
+	constexpr float kSameSpot = 16;
+	const std::vector<int> players = PlayersOf(driver);
+	for (size_t i = 0; i < g_pendingShots.size();) {
+		PendingShot &shot = g_pendingShots[i];
+		const route::PortalChange &change = driver.portals[shot.change];
+		bool over = tick - change.tick > kGiveUpAfter || shot.openFor >= kLandedAfter;
+		for (size_t later = shot.change + 1; later < driver.portals.size() && !over; later++)
+			over = driver.portals[later].portalEnt == change.portalEnt && driver.portals[later].tick <= tick + g_portalLead;
+		int portal = over ? 0 : LivePortal(change, players);
+		if (!portal) {
+			g_pendingShots.erase(g_pendingShots.begin() + i);
+			continue;
+		}
+		i++;
+		Vec3 wanted = change.PosAt(tick), at, lies;
+		bool fastened = false;
+		if (engine::GetOpenPortal(portal, at, lies, &fastened) && (fastened || Distance(at, wanted) < kSameSpot)) {
+			shot.openFor++;
+			continue;
+		}
+		shot.openFor = 0;
+		if (tick < shot.nextTry) continue;
+		shot.nextTry = tick + kRetryEvery;
+		// (a person's portal on the spot: theirs now)
+		PortalFace face = FaceOf(wanted, change.ang);
+		bool taken = false;
+		for (int player : players) {
+			int pair[2];
+			if (!player || player == players[change.actor] || !engine::GetPlayerPortals(player, pair[0], pair[1])) continue;
+			for (int other : pair)
+				taken = taken || (other > 0 && engine::GetOpenPortal(other, at, lies) && PortalsOverlap(face, FaceOf(at, lies)));
+		}
+		if (taken) {
+			shot.nextTry = INT_MAX;
+			continue;
+		}
+		ApplyPortalChange(driver, change, tick);
+	}
+}
+
 void PlacePortals() {
 	const Route &driver = Driver();
 	int tick = DriverTick(g.cursor) + g_portalLead;
+	if (g.mode == Mode::Run || g.mode == Mode::Watch) RetryShots(driver, tick - g_portalLead);
+	else g_pendingShots.clear();
 	// Every change up to `tick` not placed yet, each once: the first ones after SetPortals (which put the run's
 	// portals as they were at the attempt's first tick) are already within the lead. Where the run jumped (a retry
 	// back, a skip ahead), only this tick's.
@@ -592,6 +690,8 @@ void PlacePortals() {
 			              change.actor, change.portalEnt, change.portal2 ? 1 : 0, change.active ? 1 : 0, open ? 1 : 0, change.pos.x, change.pos.y,
 			              change.pos.z, change.ang.x, change.ang.y, change.ang.z);
 		ApplyPortalChange(driver, change, tick - g_portalLead, open);
+		if (change.active && (g.mode == Mode::Run || g.mode == Mode::Watch) && LivePortal(change, PlayersOf(driver)))
+			g_pendingShots.push_back({static_cast<size_t>(&change - driver.portals.data()), tick - g_portalLead + 4, 0});
 	}
 }
 

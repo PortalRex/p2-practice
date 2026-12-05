@@ -23,6 +23,7 @@ constexpr int kEdictBits = 11;
 constexpr int kSerialBits = 10;
 constexpr double kMaxCoord = 16384;
 constexpr int kEffectNoDraw = 32;        // EF_NODRAW
+constexpr int kMsgAddLocator = 40;       // (the same)
 constexpr int kMsgPortalFxSurface = 48;  // Portal 2's user message number (registration order)
 
 // Bounds on what one demo may make the decoder hold.  Real demos stay far
@@ -217,6 +218,7 @@ struct ClassFields {
 	int viewOffsetOwner = -1;   // a vector, in the owner's local data
 	int viewOffsetOthers = -1;  // its z alone, as other clients get it
 	int playerFlags = -1;
+	int playerCond = -1;
 	int team = -1;
 	int heldObject = -1;
 	int challenge = -1;  // which challenge the player is in (0: none)
@@ -270,6 +272,7 @@ ClassFields FieldsFor(const ServerClass &cls, const ParseOptions &options) {
 		f.viewOffsetOwner = cls.findFirst({"portallocaldata.m_vecViewOffset", "localdata.m_vecViewOffset"});
 		f.viewOffsetOthers = cls.findFirst({"portalnonlocaldata.m_vecViewOffset[2]", "m_vecViewOffset[2]"});
 		f.playerFlags = cls.find("m_fFlags");
+		f.playerCond = cls.findFirst({"m_Shared.m_nPlayerCond", "m_nPlayerCond"});
 		f.team = cls.find("m_iTeamNum");
 		f.heldObject = cls.find("m_hAttachedObject");
 		f.challenge = cls.findFirst({"m_iBonusChallenge", "localdata.m_iBonusChallenge"});
@@ -409,9 +412,10 @@ public:
 	}
 
 	void onUserMessage(int type, BitReader data) override {
-		if (type != kMsgPortalFxSurface) return;
+		if (type != kMsgPortalFxSurface && type != kMsgAddLocator) return;
 		try {
-			readPortalShot(data);
+			if (type == kMsgAddLocator) readPing(data);
+			else readPortalShot(data);
 		} catch (const DecodeError &) {
 			// a short message: ignore it
 		}
@@ -444,9 +448,8 @@ private:
 		return double(entry) == index ? models->entries[entry].name : std::string();
 	}
 
-	// PortalFX_Surface: a portal shot reaching a surface (the portal, its
-	// shooter, team, which portal, what became of it, where, facing where)
-	void readPortalShot(BitReader &data) {
+	// A position as user messages carry it
+	static Vec3 vec3Coord(BitReader &data) {
 		const auto coord = [&data]() -> double {
 			const bool hasInt = data.bit();
 			const bool hasFrac = data.bit();
@@ -457,16 +460,34 @@ private:
 			const double v = whole + frac / 32;
 			return negative ? -v : v;
 		};
-		const auto vec3Coord = [&data, &coord]() -> Vec3 {
-			const bool hasX = data.bit();
-			const bool hasY = data.bit();
-			const bool hasZ = data.bit();
-			Vec3 v;
-			if (hasX) v.x = float(coord());
-			if (hasY) v.y = float(coord());
-			if (hasZ) v.z = float(coord());
-			return v;
-		};
+		const bool hasX = data.bit();
+		const bool hasY = data.bit();
+		const bool hasZ = data.bit();
+		Vec3 v;
+		if (hasX) v.x = float(coord());
+		if (hasY) v.y = float(coord());
+		if (hasZ) v.z = float(coord());
+		return v;
+	}
+
+	// AddLocator: the marker of a player's ping, sent to everyone but the player who made it (the pinging
+	// player, the thing pointed at, until when, where, the surface's normal, the marker's name). The game marks a
+	// death the same way: those are not pings.
+	void readPing(BitReader &data) {
+		PlayerPing ping;
+		ping.tick = tick_;
+		ping.entIndex = int(data.u(16));
+		data.skip(32 + 32);
+		ping.spot = vec3Coord(data);
+		const bool hasX = data.bit();
+		const bool hasY = data.bit();
+		data.skip((hasX ? 12 : 0) + (hasY ? 12 : 0) + 1);
+		if (data.cstring().compare(0, 5, "death") != 0) pings_.push_back(ping);
+	}
+
+	// PortalFX_Surface: a portal shot reaching a surface (the portal, its
+	// shooter, team, which portal, what became of it, where, facing where)
+	void readPortalShot(BitReader &data) {
 		PortalShot shot;
 		shot.tick = tick_;
 		data.u(16);  // the portal entity
@@ -474,8 +495,8 @@ private:
 		shot.team = int(data.u(8));
 		shot.portalNum = int(data.u(8));
 		shot.result = int(data.u(8));
-		shot.origin = vec3Coord();
-		shot.angles = vec3Coord();
+		shot.origin = vec3Coord(data);
+		shot.angles = vec3Coord(data);
 		portalShots_.push_back(shot);
 	}
 
@@ -750,6 +771,7 @@ private:
 		const PropValue *ownerOffset = VectorAt(s, f.viewOffsetOwner);
 		key.viewOffsetZ = ownerOffset && ownerOffset->count > 2 ? ToFloat(ownerOffset->v[2]) : 0;
 		key.flags = ToInt32(NumberAt(s, f.playerFlags));
+		key.cond = ToInt32(NumberAt(s, f.playerCond));
 		key.team = ToInt(NumberAt(s, f.team));
 		key.heldEntity = HandleIndex(NumberAt(s, f.heldObject, -1));
 		if (f.challenge >= 0 && ToInt(NumberAt(s, f.challenge)) != 0) track.challenge = true;
@@ -829,6 +851,7 @@ private:
 	std::vector<int> livePlayers_;  // entity indices of the players in live_
 	std::vector<std::unique_ptr<Track>> tracks_;  // in creation order
 	std::vector<PortalShot> portalShots_;
+	std::vector<PlayerPing> pings_;
 	std::vector<int> changed_, baselineChanged_;  // scratch
 	std::vector<std::string> errors_, baselineErrors_;
 	size_t keyCount_ = 0;
@@ -966,6 +989,7 @@ void EntityDecoder::finish(Demo &demo) {
 		demo.movers.push_back(std::move(out));
 	}
 	demo.portalShots = std::move(portalShots_);
+	demo.pings = std::move(pings_);
 
 	demo.recorderEntIndex = FindRecorder(demo.players, demo.views);
 	for (PlayerTrack &player : demo.players) player.isRecorder = player.entIndex == demo.recorderEntIndex;

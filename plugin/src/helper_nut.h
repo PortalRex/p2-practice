@@ -535,6 +535,15 @@ R"nut(
 	EntFireByHandle(portal, "NewLocation", where, 0, null, null)
 }
 
+// A ping by the player at seat `seat`, onto whatever lies along (dx, dy, dz) from (x, y, z). (The plugin sends it:
+// the game takes no player's command from a script.)
+::PP.PingAlong <- function(seat, x, y, z, dx, dy, dz) {
+	local from = Vector(x, y, z)
+	local reach = Vector(dx, dy, dz) * 8192
+	local spot = from + reach * TraceLine(from, from + reach, null)
+	SendToConsole("prac_ping_spot " + seat + " " + spot.x + " " + spot.y + " " + spot.z)
+}
+
 // Closed the way a shot onto it closes it, with the game's own fizzle
 ::PP.PortalFizzle <- function(index) {
 	local portal = Portal(index)

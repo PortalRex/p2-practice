@@ -366,6 +366,12 @@ void CmdGhostEntity(const sdk::CCommand &args) {
 	if (args.ArgC() >= 3 && actor < g.ghosts.size()) g.ghosts[actor].entIndex = atoi(args.Arg(2));
 }
 
+void CmdPingSpot(const sdk::CCommand &args) {
+	int seat = atoi(args.Arg(1));
+	if (args.ArgC() < 5 || seat < 1 || seat > 2) return;
+	QueuePing(seat, {static_cast<float>(atof(args.Arg(2))), static_cast<float>(atof(args.Arg(3))), static_cast<float>(atof(args.Arg(4)))});
+}
+
 void CmdDebug(const sdk::CCommand &args) {
 	if (args.ArgC() >= 3 && !strcmp(args.Arg(1), "dev")) {
 		g_devCommands = atoi(args.Arg(2)) != 0;

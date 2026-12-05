@@ -376,5 +376,7 @@ void ReleaseStaleBoard();
 int TickAtSeconds(float seconds);
 void CmdRetry(const sdk::CCommand &);
 void CmdGhostEntity(const sdk::CCommand &args);
+void CmdPingSpot(const sdk::CCommand &args);
+void QueuePing(int seat, Vec3 spot);
 
 }  // namespace trainer

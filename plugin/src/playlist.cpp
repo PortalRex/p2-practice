@@ -88,6 +88,10 @@ void Append(Demo &level, const Demo &next) {
 		item.tick += shift;
 		level.portalShots.push_back(item);
 	}
+	for (auto item : next.pings) {
+		item.tick += shift;
+		level.pings.push_back(item);
+	}
 	for (const auto &track : next.players) {
 		auto same = std::find_if(level.players.begin(), level.players.end(), [&](const p2demo::PlayerTrack &t) { return t.entIndex == track.entIndex; });
 		if (same == level.players.end()) {
