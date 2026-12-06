@@ -16,6 +16,7 @@
 [Features](#features) ·
 [Menu](#the-in-game-menu) ·
 [Commands](#console-commands) ·
+[A whole run](#a-whole-run) ·
 [Save states](#save-states)
 
 </div>
@@ -26,18 +27,19 @@ Give it a run (a `.dem`, or both players' demos of a co-op run) and it puts you 
 
 - 👻 the recorded players run beside you as **ghosts**,
 - ⏱️ a **clock** shows how far ahead or behind you are,
-- 🎯 you can **start from any part** of the run, with the run's exact position, aim, speed and portals.
+- 🎯 you can **start from any part** of the run, with the run's exact position, aim, speed and portals,
+- 🤖 in co-op a **bot partner** plays the other robot's half of the run, so you can practice alone.
 
 It is a standalone server plugin (`p2practice.dll`) with an optional launcher (`P2Practice.exe`). It works beside
 SAR and p2boost, on DirectX 9 and with `-vulkan`.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/race.jpg" alt="Racing the record: clock, gap, route line and the partner's ghost"></td>
+    <td width="50%"><img src="docs/images/race.jpg" alt="Racing the record: the clock and gap, the route line, your ghost ahead and the bot partner"></td>
     <td width="50%"><img src="docs/images/menu-practice.jpg" alt="The in-game menu's PRACTICE page"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Racing the record: the clock and gap, the route in the level, the partner's ghost</sub></td>
+    <td align="center"><sub>Racing the record: the clock and gap, the route in the level, the record's ghost ahead of you, the bot partner beside it</sub></td>
     <td align="center"><sub>The in-game menu: pick a part and start</sub></td>
   </tr>
 </table>
@@ -80,19 +82,21 @@ SAR and p2boost, on DirectX 9 and with `-vulkan`.
 | 👻 **Ghosts** | The recorded players run the route beside you, animated the way the game animates a player. Wireframes in their portal colours, or solid robots in a colour and opacity you choose. |
 | ⏱️ **Live clock** | How far ahead of or behind the run you are, a split for every part, and your speed next to the record's. At the Challenge Mode flags you get the time your run would have had. |
 | 🧩 **Parts** | The run is cut into parts at its portal shots, portal trips and doors. Start from any part, or from any second: the run plays itself up to that moment (you ride along), then hands you the player. |
-| 🤖 **Co-op alone** | Pick ATLAS or P-body. The other robot is a real second player driven through its half of the run from the demo: it moves, places its portals and presses its buttons on time, and you can stand on it. |
+| 🤖 **Co-op alone** | Pick ATLAS or P-body. The other robot is a real second player driven through its half of the run from the demo: it moves, places its portals, presses its buttons, waves and pings on time. It is solid like a real partner and steps aside where you stand. Your view fills the whole screen. |
 | 🤝 **Co-op together** | With a real partner, each of you gets your own ghost and clock. Only the host needs the plugin; the partner sees the ghosts and text too, and can type the `prac_` commands. |
 | 🎥 **Ride along** | Watch the whole run from the runner's eyes, inside the level, at any speed. |
+| 🏁 **A whole run** | `prac_run` plays the demos of a full-game run level after level, single player or co-op, with each level's time and the total against the run. |
 | 📊 **Replay and compare** | Play another run in the level against the loaded one, or print a part-by-part table of where it gains and loses. |
 | 🛤️ **Route in the level** | A ribbon along the run's path ahead of you, in your portal colour, with a mark and an aim line for every portal shot. It is part of the level: walls hide it. |
 | ⚡ **Save states** | With the bundled ChocolateLoading, a retry puts the whole level back in about 10 ms instead of restarting it. |
-| 🐇 **Bhop trainer** | Speed gained per jump, how much of the air time gained speed, hop timing. |
+| 🐇 **Bhop trainer** | Speed gained per jump, how much of the air time gained speed, key against mouse sync, hop timing. |
 | ✋ **Use trainer** | When the use key uses nothing: how many units out of reach or degrees off it was, and how many ticks early or late. |
 | 📋 **In-game menu** | Press Right Shift: your demos, the leaderboards, how to practice and every setting, without leaving the game. |
+| 💾 **Saved setups** | Keep a run with where you take over and how under a name, and get back to it with a double-click. The runs you practiced last are listed too, with your best finish against the record. |
 
 <p align="center">
-  <img src="docs/images/coop-split.jpg" alt="Co-op alone in split screen: you on one side, the driven partner on the other" width="80%"><br>
-  <sub>Co-op alone: you play one robot, the other is driven through its half of the run</sub>
+  <img src="docs/images/coop-bot.jpg" alt="Co-op alone: the bot partner at the Challenge Mode flags" width="80%"><br>
+  <sub>Co-op alone: you play one robot, the bot plays the other through its half of the run, up to the flags</sub>
 </p>
 
 ## Quick start
@@ -112,15 +116,16 @@ SAR and p2boost, on DirectX 9 and with `-vulkan`.
 
 ## The in-game menu
 
-**Right Shift** opens it, in the main menu or in a level. Right Shift or Esc closes it. While it is open the game
-gets no keys or clicks. To use another key (Insert, Home, F1-F12), change it in SETTINGS or with `prac_menukey`.
+**Right Shift** opens it, in the main menu or in a level. Right Shift or Esc closes it, and Tab goes to the next
+page. While it is open the game gets no keys or clicks. To use another key (Insert, Home, F1-F12), change it in SETTINGS or with `prac_menukey`.
 
 | Page | What is on it |
 | --- | --- |
 | **PRACTICE** | The loaded run and how to practice it. |
+| **RECENT** | The setups you saved and the runs you practiced last. |
 | **RUNS** | Every demo in your folders. |
 | **BOARDS** | The Challenge Mode leaderboards, with their demos. |
-| **SETTINGS** | Ghosts (style, colour, opacity), what's on screen, retries, save states and the menu's key. |
+| **SETTINGS** | Ghosts (style, colour, opacity), what's on screen, the bhop and use trainers, retries, save states, the menu's key and saved sets of settings. |
 
 ### PRACTICE
 
@@ -132,6 +137,16 @@ Shows the loaded run: its time, chamber and parts, and a bar of the run with the
 - **START** begins. When the run's map isn't up, START loads it (`ss_map` for co-op with the bot). With a real
   partner the run is armed and starts once you both are in.
 - **RETRY**, **NEXT PART** and **STOP** are there while practicing.
+- **SAVE** keeps the run with these choices under the name you type, on the RECENT page.
+- **THIS SESSION** counts your attempts and lists the finishes with their times.
+
+### RECENT
+
+- **Saved runs:** the setups you saved on the PRACTICE page: the run, where you take over, the mode, the robot,
+  the partner, the lead-in and the game speed. Double-click one to load it as it was.
+- **Practiced recently:** the runs you loaded last, with the record, your attempts and your best finish of that
+  session against the record. Double-click one to load it again.
+- **REMOVE** takes the selected line off the list, **CLEAR RECENT** empties the recent list. The demos stay.
 
 ### RUNS
 
@@ -143,14 +158,21 @@ Shows the loaded run: its time, chamber and parts, and a bar of the run with the
 - Click a column's name to sort (CHAMBER, TIME, FILE). Clicking **MODE** steps through every run, Challenge Mode
   runs, Challenge Mode runs that reached the flags, and the other runs.
 - Demos are read in the background and cached in `portal2/p2practice/library.cache`.
-- Type to search. **FOLDERS** adds a folder (paste its path with Ctrl+V) or removes one.
+- Type to search. **THIS MAP** shows only the runs of the level you are in. **FOLDERS** adds a folder (paste its
+  path with Ctrl+V) or removes one. **REFRESH** reads the folders again.
 - Double-click a run, or press **LOAD THIS RUN**.
 
 ### BOARDS
 
 The Challenge Mode leaderboards at [board.portal2.sr](https://board.portal2.sr), by chapter. Pick a chamber, then
 double-click a run (or press **GET DEMO**): its demo or demos are downloaded into `portal2/demos/p2practice/boards`
-and loaded.
+and loaded. A run that is on this computer already shows as saved.
+
+### SETTINGS
+
+Everything `prac_set` has ([Settings](#settings)), the menu's key, and the save states' status with the Steam
+launch option they need. **SAVED SETTINGS** keeps the whole page under a name, to switch between sets (one for
+learning a route, one for full attempts): type a name and press SAVE, then LOAD or REMOVE it in the list below.
 
 ### Screenshots
 
@@ -164,12 +186,20 @@ and loaded.
     <td align="center"><sub>BOARDS</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/menu-practice.jpg" alt="The PRACTICE page"></td>
-    <td width="50%"><img src="docs/images/menu-settings.jpg" alt="The SETTINGS page"></td>
+    <td width="50%"><img src="docs/images/menu-practice.jpg" alt="The PRACTICE page during a session"></td>
+    <td width="50%"><img src="docs/images/menu-recent.jpg" alt="The RECENT page"></td>
   </tr>
   <tr>
-    <td align="center"><sub>PRACTICE</sub></td>
+    <td align="center"><sub>PRACTICE, during a session</sub></td>
+    <td align="center"><sub>RECENT</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/menu-settings.jpg" alt="The SETTINGS page"></td>
+    <td width="50%"></td>
+  </tr>
+  <tr>
     <td align="center"><sub>SETTINGS</sub></td>
+    <td></td>
   </tr>
 </table>
 
@@ -183,7 +213,7 @@ Console commands for the menu:
 
 | Command | What it does |
 | --- | --- |
-| `prac_menu [practice\|runs\|boards [map]\|settings\|close]` | open the menu on a page, or close it |
+| `prac_menu [practice\|recent\|runs\|boards [map]\|settings\|close]` | open the menu on a page, or close it |
 | `prac_menukey <key>` | the key that opens the menu |
 | `prac_folder_add <folder>` | add a demo folder |
 | `prac_folders` | list the demo folders |
@@ -252,9 +282,13 @@ Sets up [save states](#save-states) for you.
 **Loading a level yourself**
 
 - Single player: `map sp_a2_laser_stairs`
-- Co-op alone needs the level in split screen: `ss_map mp_coop_doors`
+- Co-op alone needs the level in split screen: `ss_map mp_coop_doors` (your view still fills the whole screen
+  while practicing)
 
 Maps are shown by their chamber names (Doors, Laser Stairs); commands take the file names as always.
+
+A retry or a nudge before the first attempt, while a START or `prac_auto` is still waiting for the level, starts
+at the moment that was waiting.
 
 **Useful binds**
 
