@@ -141,6 +141,7 @@ struct Session {
 	bool stopWhenRestored = false;  // practice was stopped with a save or a restore under way: the rest of the stop follows it
 	bool savesOff = false;        // the game's saving was switched off for practice (and is switched back on at the end)
 	bool levelTouched = false;    // the trainer has worked in this map load: nothing done in it may count as a run
+	bool sarRunFromLoad = false;  // no attempt yet since the level loaded: SAR's speedrun is the one that load started
 	bool resumeAfterLoad = false; // the level went away in the middle of an attempt: start it again when it is back
 	std::chrono::steady_clock::time_point levelWentAt{};  // when it went (a restart brings it back within seconds)
 	std::chrono::steady_clock::time_point reloadAskedAt{};  // when the trainer last asked for (or waited on) a fresh level

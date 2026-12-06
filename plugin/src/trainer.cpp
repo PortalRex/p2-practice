@@ -414,6 +414,23 @@ void BeginLeadIn() {
 	SetUpRoute();
 }
 
+// SAR's speedrun (its splits, the "mtriggers", and its time at the flags) starts when a level loads and runs once:
+// a rule that has fired doesn't fire again, and a run that has ended stays ended. An attempt that begins without a
+// level load, through a save state or by putting the players back, had SAR still on the attempt before it: no
+// splits, or the first finish's times after every later one. So SAR's run is started again for such an attempt.
+// In Challenge Mode SAR counts on the game's Challenge Mode clock, which the trainer keeps at the run's clock: the
+// new run starts with that clock's time on it and reads the same from then on.
+void RestartSarRun() {
+	if (!ChallengeMode() || !engine::CommandExists("sar_speedrun_start")) return;
+	int ticks = std::max(0, g.cursor - g.route.timerStart);
+	for (const Slot &slot : g.slots)
+		if (slot.entIndex) engine::SetChallengeSeconds(slot.entIndex, ticks * g.route.tickInterval);
+	std::string own = engine::CvarString("sar_speedrun_offset");  // (the person's own setting comes back)
+	engine::Execute("sar_speedrun_offset %d", ticks);
+	engine::Execute("sar_speedrun_start");
+	engine::Execute("sar_speedrun_offset \"%s\"", own.empty() ? "0" : own.c_str());
+}
+
 // Gets the map into the state the run had at the lead-in's start, then begins the lead-in.
 void Approach() {
 	EnsureCheats();
@@ -462,10 +479,14 @@ void Approach() {
 	// (with instant retries too: a retry never reloads the level, but a level that hasn't seen the run's start yet,
 	// a fresh one, still has to be brought up to the lead-in, or a button the run pressed before it stays up)
 	bool unseen = g.worldReached < g.leadStart && WorldEventsBetween(DriverTick(g.worldReached), DriverTick(g.leadStart));
+	// (the first attempt after a level load is in the run SAR started at that load)
+	bool sarsOwn = g.sarRunFromLoad;
+	g.sarRunFromLoad = false;
 	if ((joined && clock < g.leadStart) || unseen) {
 		// The map hasn't seen what the run did before this point (or its clock isn't there yet): play that
 		// stretch through quickly
 		g.cursor = joined ? clock : std::max(common, g.worldReached + 1);
+		if (!sarsOwn) RestartSarRun();
 		SetPortals(Driver(), DriverTick(g.cursor));
 		g.objectLastDriven.clear();
 		MoveObjects(true);
@@ -476,6 +497,8 @@ void Approach() {
 		Quiet(true);
 		return;
 	}
+	g.cursor = g.leadStart;
+	if (!sarsOwn) RestartSarRun();
 	BeginLeadIn();
 }
 
@@ -936,6 +959,7 @@ void OnLevelInit(const char *mapName) {
 	g.ticksSinceLoad = 0;
 	FullGameOnLevelInit(mapName);  // (a whole run: this level's demos become the route)
 	if (g.hasRoute) g.worldReached = g.route.firstTick - 1;
+	g.sarRunFromLoad = true;
 	// The restart we asked for, or the same level coming back by itself in the middle of an attempt (the player
 	// died, or the level restarted itself): the attempt starts again as soon as everyone is in.
 	bool sameMap = g.hasRoute && mapName && _stricmp(mapName, g.route.map.c_str()) == 0;
@@ -1072,6 +1096,7 @@ void OnFrame(bool simulating) {
 		if (g.closeScreensAfterRestore) CloseGameScreens();
 		g.closeScreensAfterRestore = false;
 	}
+	if (restored && !g.save.toBase) RestartSarRun();  // (from the base, the attempt is set up afresh: Approach)
 	if (g_scanEdicts) ScanEdicts(engine::TickCount(), restored);
 	if (g.stopWhenRestored && !g.save.Busy()) {
 		Stop(false);  // (the stop that waited for the save or the restore to be over)
