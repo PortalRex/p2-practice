@@ -172,7 +172,7 @@ and loaded. A run that is on this computer already shows as saved.
 
 Everything `prac_set` has ([Settings](#settings)), the menu's key, and the save states' status with the Steam
 launch option they need. **SAVED SETTINGS** keeps the whole page under a name, to switch between sets (one for
-learning a route, one for full attempts): type a name and press SAVE, then LOAD or REMOVE it in the list below.
+learning a route, one for full attempts): type a name and press SAVE, then LOAD or DELETE it in the list below.
 
 ### Screenshots
 
