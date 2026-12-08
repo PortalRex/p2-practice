@@ -101,18 +101,18 @@ SAR and p2boost, on DirectX 9 and with `-vulkan`.
 
 ## Quick start
 
-1. Unzip the release anywhere. It holds `P2Practice.exe`, `p2practice.dll`, `p2route.exe`, `chocolateloading\` and
-   this `README.md`.
+1. Unzip the release anywhere. It holds `P2Practice.exe`, `p2practice.dll`, `p2practice.vdf`, `p2route.exe`,
+   `chocolateloading\` and this `README.md`.
 2. Start practicing, with or without the launcher:
 
    - **With the launcher:** start `P2Practice.exe`, pick a run and press **Launch**. It puts the plugin into the
      Portal 2 folder itself.
-   - **Without it:** copy `p2practice.dll` next to `portal2.exe`, type `plugin_load p2practice` in the game's
-     console (or put it in your autoexec), and press **Right Shift**.
+   - **Without it:** copy `p2practice.dll` next to `portal2.exe` and `p2practice.vdf` into `portal2\addons`
+     (make the folder if it isn't there), start the game and press **Right Shift**.
 
 > [!NOTE]
-> Load the plugin from a cfg or the console. Don't use `+plugin_load` if another plugin is loaded that way too: the
-> game honours only one `+plugin_load` on its command line.
+> Portal 2 no longer has the `plugin_load` command. It loads its plugins as it starts, one for each `.vdf` file in
+> `portal2\addons`, so a plugin put in while the game is running needs a restart of the game.
 
 ## The in-game menu
 
@@ -242,7 +242,9 @@ Writes the same session under a name of your own: `cfg/p2practice/<name>.cfg` in
 inside a level.
 
 - The demo is used where it is. It is copied under `demos/p2practice/saved` only when the game can't read its path.
-- The cfg's first line loads the plugin. When the plugin is already loaded, that line just says so.
+- The cfg needs the plugin loaded: the game does that as it starts, once the launcher has put the plugin in (a cfg
+  from an earlier version starts with `plugin_load`, which the game now answers with "Unknown command"; the rest
+  of it works).
 - Cfgs that earlier versions saved straight into `cfg/` are moved into `cfg/p2practice/` the next time you launch
   or save one.
 

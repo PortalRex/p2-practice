@@ -190,10 +190,9 @@ namespace P2Practice {
 			string what = r.MapName + ", " + (r.Options.Watch ? "watching from part " : "part ") + Math.Max(1, r.Part) + (r.Options.SaveStates ? ", save states" : "");
 			string tail = notes.Count > 0 ? "  " + string.Join(" ", notes) : "";
 
-			// The session is a cfg the game executes: loading the plugin, the settings, the run, the map. One "exec"
-			// starts it, on the command line of a new game or in the console of one that is already up. (The plugin
-			// can't be loaded with +plugin_load here: the engine honours only one on its command line, and Steam adds
-			// the player's own launch options, which may already hold one for SAR.)
+			// The session is a cfg the game executes: the settings, the run, the map. One "exec" starts it, on the
+			// command line of a new game or in the console of one that is already up. (The plugin itself is loaded
+			// by the game as it starts, from its addon file: see InstallPlugin.)
 			string cfg = CfgPath(r.GameDir, LaunchCfg);
 			if (writes) MoveOldCfgs(r.GameDir, notes);
 			var lines = new List<string>(commands);
@@ -273,7 +272,6 @@ namespace P2Practice {
 			var o = r.Options;
 			bool bot = r.Coop && !o.RealPartner; // alone in co-op: split screen, a bot plays the other robot
 			var c = new List<string>();
-			c.Add("plugin_load p2practice");
 			c.Add("prac_set leadin " + Options.Num(o.LeadIn));
 			c.Add("prac_set ghost " + (o.Ghost ? 1 : 0));
 			c.Add("prac_set ghostcolor " + (o.GhostColor == "" ? "team" : o.GhostColor));
@@ -350,7 +348,8 @@ namespace P2Practice {
 
 		// Earlier versions wrote the launcher's cfgs straight into cfg\. The launch cfg is just deleted (each launch
 		// writes it again); a cfg saved under a name is moved into cfg\p2practice. Only cfgs this launcher wrote
-		// are touched: they start with "plugin_load p2practice" and load a route with prac_load.
+		// are touched: those started with "plugin_load p2practice" (a command the game had then) and load a route
+		// with prac_load.
 		static void MoveOldCfgs(string gameDir, List<string> notes) {
 			string dir = Path.Combine(gameDir, "portal2", "cfg");
 			int moved = 0;
@@ -468,9 +467,41 @@ namespace P2Practice {
 
 		// ---- the plugin ----
 
-		// Puts the p2practice.dll that ships next to the launcher into the game folder when the one there is
-		// missing or another build. False (with the reason) when there is no plugin to launch with.
+		// The game loads its plugins as it starts, one for each portal2\addons\*.vdf file (it has no plugin_load
+		// command any more). This is the plugin's.
+		public const string AddonFile = "p2practice.vdf";
+		const string AddonText = "\"Plugin\"\r\n{\r\n\t\"file\"\t\"p2practice\"\r\n}\r\n";
+		public static string AddonPath(string gameDir) { return Path.Combine(gameDir, "portal2", "addons", AddonFile); }
+
+		// Puts the plugin into the game folder: its addon file, and the p2practice.dll that ships next to the
+		// launcher when the one there is missing or another build. False (with the reason) when there is no plugin
+		// to launch with.
 		static bool InstallPlugin(string gameDir, bool running, bool writes, List<string> notes, out string error) {
+			return InstallPluginFile(gameDir, running, writes, notes, out error) && InstallAddon(gameDir, running, writes, notes, out error);
+		}
+
+		static bool InstallAddon(string gameDir, bool running, bool writes, List<string> notes, out string error) {
+			error = null;
+			string addon = AddonPath(gameDir);
+			try {
+				if (File.Exists(addon) && File.ReadAllText(addon) == AddonText) return true;
+				if (!writes) {
+					notes.Add("Would write " + addon + " (the game loads the plugin from it as it starts).");
+					return true;
+				}
+				Directory.CreateDirectory(Path.GetDirectoryName(addon));
+				File.WriteAllText(addon, AddonText, Encoding.ASCII);
+				// a game that is already up started without it
+				if (running) notes.Add("The game loads the plugin as it starts: if the prac_ commands are unknown, restart Portal 2 once.");
+				return true;
+			} catch (Exception ex) {
+				if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+				error = "The plugin's addon file couldn't be written (" + addon + "): " + ex.Message;
+				return false;
+			}
+		}
+
+		static bool InstallPluginFile(string gameDir, bool running, bool writes, List<string> notes, out string error) {
 			error = null;
 			string shipped = Path.Combine(App.ExeDir, PluginFile), installed = Path.Combine(gameDir, PluginFile);
 			bool have = File.Exists(installed);
@@ -536,21 +567,22 @@ namespace P2Practice {
 			return File.ReadAllBytes(a).SequenceEqual(File.ReadAllBytes(b));
 		}
 
-		// "Remove plugin from game": takes the plugin (and the launch cfg) out of the game folder again.
+		// "Remove plugin from game": takes the plugin (with its addon file and the launch cfg) out of the game folder again.
 		public static string RemovePlugin(string gameDir) {
 			if (!GameLocator.IsGameDir(gameDir)) return "Portal 2 wasn't found, so there is nothing to remove.";
-			string dll = Path.Combine(gameDir, PluginFile), cfg = CfgPath(gameDir, LaunchCfg);
+			string dll = Path.Combine(gameDir, PluginFile), addon = AddonPath(gameDir), cfg = CfgPath(gameDir, LaunchCfg);
 			string oldCfg = Path.Combine(gameDir, "portal2", "cfg", OldLaunchCfg + ".cfg");
-			if (!File.Exists(dll) && !File.Exists(cfg) && !File.Exists(oldCfg)) return "The plugin isn't in the game folder.";
+			if (!File.Exists(dll) && !File.Exists(addon) && !File.Exists(cfg) && !File.Exists(oldCfg)) return "The plugin isn't in the game folder.";
 			if (App.DryRun && !App.ApplyFiles) {
-				App.Log("remove plugin: would delete " + dll + " and " + cfg);
+				App.Log("remove plugin: would delete " + dll + ", " + addon + " and " + cfg);
 				return "Dry run: would delete " + dll + ".";
 			}
 			try {
 				File.Delete(dll);
+				File.Delete(addon);
 				File.Delete(cfg);
 				File.Delete(oldCfg);
-				if (App.DryRun) App.Log("remove plugin: deleted " + dll + " and " + cfg);
+				if (App.DryRun) App.Log("remove plugin: deleted " + dll + ", " + addon + " and " + cfg);
 				return "Plugin removed from the game folder.";
 			} catch (Exception ex) {
 				if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;

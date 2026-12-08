@@ -15,6 +15,8 @@ New-Item -ItemType Directory -Force (Join-Path $stage 'chocolateloading') | Out-
 # build (fresh ones, not the copies that sit in launcher\bin)
 Copy-Item (Join-Path $bin 'P2Practice.exe') $stage
 Copy-Item (Join-Path $repo 'build\x86\plugin\Release\p2practice.dll') $stage
+# the addon file the game loads the plugin from (it goes in portal2\addons), for installing without the launcher
+Copy-Item (Join-Path $repo 'plugin\p2practice.vdf') $stage
 Copy-Item (Join-Path $repo 'build\x86\tools\routeinfo\Release\p2route.exe') $stage
 # ChocolateLoading (Blenderiste09, redistributed with permission), the build with our fixes (fixes.patch)
 foreach ($f in 'chocoload.exe', 'chocolateloading.dll') { Copy-Item (Join-Path $bin "chocolateloading\$f") (Join-Path $stage 'chocolateloading') }

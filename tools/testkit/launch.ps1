@@ -70,18 +70,29 @@ $autoexec = @(
 	'engine_no_focus_sleep 0',  # run at full speed without focus
 	'sv_lan 1',           # a second copy on one Steam account is dropped ("No Steam logon") unless the server is LAN
 	'gameinstructor_enable 0',
-	'sv_gameinstructor_disable 1'
+	'sv_gameinstructor_disable 1',
+	# no files from or to other computers
+	'cl_allowdownload 0', 'cl_allowupload 0', 'sv_allowdownload 0', 'sv_allowupload 0'
 )
-# Plugins load from the autoexec: the engine honours only one +plugin_load on the command line (a second one
-# loads the first plugin again)
+# (the game runs config.cfg again after the autoexec, and these two are saved in it)
+'cl_allowdownload "0"', 'cl_allowupload "0"' | Set-Content -Encoding ascii (Join-Path $profile 'cfg\config.cfg')
+# Plugins load from addons\*.vdf, one file per plugin, as the game starts (it has no plugin_load command any more).
+# The files are numbered to keep the order asked for.
+$addons = Join-Path $profile 'addons'
+New-Item -ItemType Directory -Force -Path $addons | Out-Null
 $load = @()
+$order = 0
+function AddOn([string]$name) {
+	$script:order++
+	"`"Plugin`"`n{`n`t`"file`"`t`"$name`"`n}" | Set-Content -Encoding ascii (Join-Path $addons ("{0:00}_{1}.vdf" -f $script:order, $name))
+}
 foreach ($dll in @($Plugins | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
-	if (-not $CopyOnly) { $load += 'plugin_load ' + [IO.Path]::GetFileNameWithoutExtension($dll) }
+	if (-not $CopyOnly) { AddOn ([IO.Path]::GetFileNameWithoutExtension($dll)) }
 }
 if ($Sar) {
 	Copy-Item (Join-Path $game 'sar.dll') (Join-Path $profile 'sar.dll')
-	$load += 'plugin_load sar'
-	$load += 'sar_disable_no_focus_sleep 1'  # (after the load: the setting doesn't exist before it)
+	AddOn 'sar'
+	$load += 'sar_disable_no_focus_sleep 1'
 }
 # -File passes "a,b" as one string: split lists back into items
 $Plugins = @($Plugins | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })

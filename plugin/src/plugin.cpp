@@ -1,5 +1,5 @@
-// P2 Practice: the server plugin. The engine loads this DLL with plugin_load and calls the callbacks below; the
-// plugin takes part in the game only through them, console commands and VScript.
+// P2 Practice: the server plugin. The engine loads this DLL as it starts (portal2\addons\p2practice.vdf names it;
+// older builds of the game also had a plugin_load command) and calls the callbacks below; the plugin takes part in the game only through them, console commands and VScript.
 #include <cstring>
 
 #include "bhop.h"
@@ -17,7 +17,7 @@ class Plugin final : public sdk::IServerPluginCallbacks {
 public:
 	bool Load(sdk::CreateInterfaceFn interfaceFactory, sdk::CreateInterfaceFn gameServerFactory) override {
 		if (loaded_) {
-			// A second plugin_load (a cfg that starts with one, with the plugin already up): refused, and the
+			// A second load (a game that still has plugin_load, running a cfg that starts with one): refused, and the
 			// engine answers a refusal with Unload on this same object, which must then leave the loaded
 			// plugin alone
 			engine::Print("P2 Practice is already loaded.\n");
